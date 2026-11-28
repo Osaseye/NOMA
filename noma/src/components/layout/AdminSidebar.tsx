@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import {
   Buildings,
   ChartBar,
@@ -10,6 +11,7 @@ import {
   SignOut,
   SquaresFour,
   Star,
+  Storefront,
   Tag,
   Users,
   Warehouse,
@@ -18,17 +20,19 @@ import {
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { authService } from '../../services/firebase/authService'
+import { vendorApplicationService } from '../../services/firebase/vendorApplicationService'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useAdminStore } from '../../store/adminStore'
 import { useFeedbackStore } from '../../store/feedbackStore'
 import { useProductStore } from '../../store/productStore'
+import { useVendorApplicationStore } from '../../store/vendorApplicationStore'
 
 type NavItem = {
   to: string
   label: string
   icon: PhosphorIcon
   end?: boolean
-  badgeKey?: 'orders' | 'inventory' | 'reviews' | 'feedback'
+  badgeKey?: 'orders' | 'inventory' | 'reviews' | 'feedback' | 'vendors'
 }
 
 const navGroups: Array<{ title: string; items: NavItem[] }> = [
@@ -53,6 +57,12 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
     title: 'Directory & Finance',
     items: [
       { to: '/admin/customers', label: 'Users', icon: Users },
+      {
+        to: '/admin/vendor-applications',
+        label: 'Vendor Applications',
+        icon: Storefront,
+        badgeKey: 'vendors' as const,
+      },
       { to: '/admin/feedback', label: 'Feedback', icon: ChatCenteredText, badgeKey: 'feedback' as const },
       { to: '/admin/revenue', label: 'Revenue', icon: ChartLineUp },
       { to: '/admin/profit', label: 'Profit & Margin', icon: ChartBar },
@@ -73,7 +83,14 @@ export function AdminSidebar({
   const logoutAdmin = useAdminStore((state) => state.logout)
   const { orders, products, reviews } = useProductStore()
   const feedbackItems = useFeedbackStore((state) => state.items)
+  const vendorApplications = useVendorApplicationStore((state) => state.applications)
+  const setVendorApplications = useVendorApplicationStore((state) => state.setApplications)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    const unsub = vendorApplicationService.subscribeApplications(setVendorApplications)
+    return () => unsub()
+  }, [setVendorApplications])
 
   const pendingOrdersCount = orders.filter(
     (o) => o.status === 'placed' || o.status === 'processing'
@@ -81,12 +98,14 @@ export function AdminSidebar({
   const lowOrOutStockCount = products.filter((p) => (p.stockQty ?? 0) <= 5).length
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length
   const openFeedbackCount = feedbackItems.filter((f) => f.status === 'new').length
+  const pendingVendorsCount = vendorApplications.filter((a) => a.status === 'pending').length
 
-  const getBadgeCount = (key?: 'orders' | 'inventory' | 'reviews' | 'feedback') => {
+  const getBadgeCount = (key?: 'orders' | 'inventory' | 'reviews' | 'feedback' | 'vendors') => {
     if (key === 'orders') return pendingOrdersCount
     if (key === 'inventory') return lowOrOutStockCount
     if (key === 'reviews') return pendingReviewsCount
     if (key === 'feedback') return openFeedbackCount
+    if (key === 'vendors') return pendingVendorsCount
     return 0
   }
 

@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowRight,
+  CaretLeft,
   CaretRight,
   Heart,
   List,
@@ -26,6 +27,9 @@ export const StoreHeader: React.FC = () => {
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchContainerRef = useRef<HTMLDivElement>(null)
+  const categoryScrollRef = useRef<HTMLElement>(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(false)
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -128,18 +132,41 @@ export const StoreHeader: React.FC = () => {
       .slice(0, 6)
   }, [categories, searchQuery])
 
-  // Build single-line carousel items (duplicated for seamless infinite auto-scroll)
-  const carouselCategories = useMemo(() => {
-    const base = [
+  // Build single-line scrollable category strip items
+  const categoryStripItems = useMemo(
+    () => [
       { id: 'all', label: 'All Products', href: '/catalog' },
       ...categories.map((cat) => ({
         id: cat.id,
         label: cat.label,
         href: `/category/${cat.id}`,
       })),
-    ]
-    return [...base, ...base]
-  }, [categories])
+    ],
+    [categories],
+  )
+
+  const updateCategoryScrollState = useCallback(() => {
+    const el = categoryScrollRef.current
+    if (!el) return
+    setCanScrollLeft(el.scrollLeft > 4)
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }, [])
+
+  useEffect(() => {
+    updateCategoryScrollState()
+    window.addEventListener('resize', updateCategoryScrollState)
+    return () => window.removeEventListener('resize', updateCategoryScrollState)
+  }, [categoryStripItems, updateCategoryScrollState])
+
+  const scrollCategoryStrip = (direction: 'left' | 'right') => {
+    const el = categoryScrollRef.current
+    if (!el) return
+    const distance = Math.max(240, Math.round(el.clientWidth * 0.65))
+    el.scrollBy({
+      left: direction === 'left' ? -distance : distance,
+      behavior: 'smooth',
+    })
+  }
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -404,21 +431,43 @@ export const StoreHeader: React.FC = () => {
           </form>
         </div>
 
-        {/* Automatic Single-Line Category Carousel Strip (Zero Scrollbar, Strictly 1 Line) */}
-        <div className=" relative overflow-hidden border-t border-slate-100 bg-white">
-          <div className="mx-auto max-w-[1600px] overflow-hidden">
+        {/* Horizontally Scrollable Single-Line Category Strip */}
+        <div className="relative border-t border-slate-100 bg-white">
+          <div className="relative mx-auto max-w-[1600px]">
+            {canScrollLeft ? (
+              <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pl-2 pr-6">
+                <button
+                  type="button"
+                  onClick={() => scrollCategoryStrip('left')}
+                  aria-label="Scroll categories left"
+                  className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+                >
+                  <CaretLeft size={14} weight="bold" />
+                </button>
+              </div>
+            ) : null}
+
             <nav
+              ref={categoryScrollRef}
               aria-label="Store categories"
-              className="animate-noma-carousel items-center gap-2 py-2 pl-3 sm:pl-5 lg:pl-6"
+              onScroll={updateCategoryScrollState}
+              onWheel={(e) => {
+                const el = categoryScrollRef.current
+                if (!el || el.scrollWidth <= el.clientWidth) return
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  el.scrollLeft += e.deltaY
+                }
+              }}
+              className="no-scrollbar flex items-center gap-2 overflow-x-auto scroll-smooth px-3 py-2 sm:px-5 lg:px-6"
             >
-              {carouselCategories.map((cat, idx) => {
+              {categoryStripItems.map((cat) => {
                 const isActive =
                   cat.href === '/catalog'
                     ? location.pathname === '/catalog'
                     : location.pathname === cat.href
                 return (
                   <Link
-                    key={`${cat.id}-${idx}`}
+                    key={cat.id}
                     to={cat.href}
                     className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
                       isActive
@@ -431,6 +480,19 @@ export const StoreHeader: React.FC = () => {
                 )
               })}
             </nav>
+
+            {canScrollRight ? (
+              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-6 pr-2">
+                <button
+                  type="button"
+                  onClick={() => scrollCategoryStrip('right')}
+                  aria-label="Scroll categories right"
+                  className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950"
+                >
+                  <CaretRight size={14} weight="bold" />
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       </header>

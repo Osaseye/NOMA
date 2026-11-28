@@ -45,6 +45,14 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Vendor & IG Brand onboarding applications: public create, admin review/update/delete
+    match /vendorApplications/{applicationId} {
+      allow create: if request.resource.data.brandName is string &&
+        request.resource.data.whatsappNumber is string &&
+        request.resource.data.email is string;
+      allow read, update, delete: if isAdmin();
+    }
+
     // Product reviews: public sees approved reviews only; rating must be 1..5 on create
     match /reviews/{reviewId} {
       allow read: if resource.data.status == 'approved' || isAdmin();

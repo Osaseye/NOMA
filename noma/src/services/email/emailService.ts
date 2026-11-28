@@ -1,6 +1,7 @@
 import type { Order, OrderStatus } from '../../types/commerce'
 import {
   adminNewOrderEmail,
+  adminNewVendorApplicationEmail,
   adminSupportAlertEmail,
   customerWelcomeEmail,
   newsletterWelcomeEmail,
@@ -9,6 +10,8 @@ import {
   orderDeliveredEmail,
   orderDispatchedEmail,
   storeUpdateEmail,
+  vendorApplicationApprovedEmail,
+  vendorApplicationReceivedEmail,
   type RenderedEmail,
 } from './templates'
 
@@ -218,6 +221,85 @@ export const emailService = {
       to: adminEmail.trim(),
       ...rendered,
       replyTo: payload.senderEmail,
+    })
+  },
+
+  sendVendorApplicationSubmittedEmails: async (
+    application: {
+      brandName: string
+      contactName: string
+      whatsappNumber: string
+      email: string
+      socialHandle: string
+      location: string
+      primaryCategory: string
+      catalogSize: string
+      businessType: string
+      brandPitch: string
+      preferredHandle?: string
+      brandAesthetic?: string
+    },
+    options?: { adminEmail?: string; whatsappUrl?: string },
+  ) => {
+    const storefrontUrl = resolveStorefrontUrl()
+    const tasks: Promise<boolean>[] = []
+
+    if (application.email && application.email.includes('@')) {
+      const vendorMail = vendorApplicationReceivedEmail({
+        contactName: application.contactName,
+        brandName: application.brandName,
+        preferredHandle: application.preferredHandle,
+        storefrontUrl,
+        whatsappUrl: options?.whatsappUrl,
+      })
+      tasks.push(
+        postEmail({
+          to: application.email.trim(),
+          ...vendorMail,
+          replyTo: options?.adminEmail,
+        }),
+      )
+    }
+
+    const targetAdminEmail = options?.adminEmail || 'support@shopnoma.com.ng'
+    if (targetAdminEmail.includes('@')) {
+      const adminMail = adminNewVendorApplicationEmail({
+        ...application,
+        storefrontUrl,
+      })
+      tasks.push(
+        postEmail({
+          to: targetAdminEmail.trim(),
+          ...adminMail,
+          replyTo: application.email,
+        }),
+      )
+    }
+
+    await Promise.allSettled(tasks)
+  },
+
+  sendVendorApplicationApprovedEmail: async (
+    application: {
+      contactName: string
+      brandName: string
+      email: string
+      preferredHandle?: string
+    },
+    options?: { adminEmail?: string; whatsappUrl?: string },
+  ): Promise<boolean> => {
+    if (!application.email || !application.email.includes('@')) return false
+    const rendered = vendorApplicationApprovedEmail({
+      contactName: application.contactName,
+      brandName: application.brandName,
+      preferredHandle: application.preferredHandle,
+      storefrontUrl: resolveStorefrontUrl(),
+      whatsappUrl: options?.whatsappUrl,
+    })
+    return postEmail({
+      to: application.email.trim(),
+      ...rendered,
+      replyTo: options?.adminEmail,
     })
   },
 }

@@ -1,7 +1,5 @@
-import { ArrowRight, CheckCircle, WhatsappLogo } from '@phosphor-icons/react'
+import { ArrowRight, CheckCircle, Storefront } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
-import { brand } from '../../constants/brand'
-import { useAdminStore } from '../../store/adminStore'
 
 const VENDOR_PILLARS = [
   'Your own branded Shop Noma link for Instagram & WhatsApp bios',
@@ -10,13 +8,6 @@ const VENDOR_PILLARS = [
 ]
 
 export function VendorPartnerBanner() {
-  const { settings } = useAdminStore()
-  const whatsappDigits = settings.whatsappNumber?.replace(/\D/g, '')
-  const whatsappBase = whatsappDigits ? `https://wa.me/${whatsappDigits}` : brand.whatsapp
-  const vendorApplyHref = `${whatsappBase}?text=${encodeURIComponent(
-    'Hello Shop Noma, I run an Instagram/WhatsApp brand and would like to open an Official Brand Store on Shop Noma.',
-  )}`
-
   return (
     <section>
       <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-6">
@@ -51,19 +42,17 @@ export function VendorPartnerBanner() {
               </ul>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <a
-                  href={vendorApplyHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/sell"
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1049EB] px-6 text-xs font-semibold text-white transition-colors hover:bg-[#0D3EC7] sm:text-sm"
                 >
-                  <WhatsappLogo size={17} weight="fill" className="text-[#FEB719]" />
+                  <Storefront size={17} weight="fill" className="text-[#FEB719]" />
                   <span>Become a Brand Partner</span>
                   <ArrowRight size={14} weight="bold" />
-                </a>
+                </Link>
 
                 <Link
-                  to="/about"
+                  to="/help"
                   className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-950 hover:text-slate-950 sm:text-sm"
                 >
                   How Shop Noma Works

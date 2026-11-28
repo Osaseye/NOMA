@@ -1142,3 +1142,234 @@ export function vendorWelcomeEmail(data: VendorWelcomeEmailData): RenderedEmail 
     text,
   }
 }
+
+export interface VendorApplicationReceivedEmailData {
+  contactName: string
+  brandName: string
+  preferredHandle?: string
+  storefrontUrl?: string
+  whatsappUrl?: string
+}
+
+/**
+ * 13. `vendor_application_received` — Auto-sent when a brand/IG vendor submits the onboarding form.
+ */
+export function vendorApplicationReceivedEmail(
+  data: VendorApplicationReceivedEmailData,
+): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const waUrl = data.whatsappUrl || DEFAULT_WHATSAPP_URL
+  const firstName = firstNameOf(data.contactName)
+  const handlePreview = data.preferredHandle
+    ? `${baseUrl}/store/${data.preferredHandle}`
+    : `${baseUrl}/store/${data.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+
+  const bodyHtml = [
+    paragraph(`Hi ${escapeHtml(firstName)},`),
+    paragraph(
+      `Thank you for applying to bring <strong style="color:#0B1220;">${escapeHtml(data.brandName)}</strong> onto Shop Noma. We have received your details and our brand onboarding team is currently reviewing your application.`,
+    ),
+    leadInLine(
+      'What happens next:',
+      `Sit tight — we review every brand within 24–48 hours. Once approved, you will receive an approval email and a member of our team will reach out to you on WhatsApp to personalize your dedicated storefront (${escapeHtml(handlePreview)}).`,
+    ),
+    leadInLine(
+      'No action needed right now:',
+      `You do not need to send any documents or bank details yet. We handle storefront setup and catalog upload together once your brand is approved.`,
+      0,
+    ),
+    primaryCta('Explore Shop Noma', `${baseUrl}/catalog`),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: `We received your Brand Partner application for ${data.brandName}.`,
+    eyebrow: 'Brand Partner Application',
+    heading: `We received your application for ${data.brandName}.`,
+    bodyHtml,
+    whatsappUrl: waUrl,
+  })
+
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    `Thank you for applying to bring ${data.brandName} onto Shop Noma.`,
+    'What happens next: We review every brand within 24–48 hours. Once approved, we will send your approval email and reach out via WhatsApp to personalize your dedicated storefront.',
+    `Explore Shop Noma: ${baseUrl}/catalog`,
+    '',
+    'Warm regards,',
+    'The Noma Team',
+  ].join('\n')
+
+  return {
+    subject: `Application received for ${data.brandName} — Shop Noma`,
+    html,
+    text,
+  }
+}
+
+export interface VendorApplicationApprovedEmailData {
+  contactName: string
+  brandName: string
+  preferredHandle?: string
+  storefrontUrl?: string
+  whatsappUrl?: string
+}
+
+/**
+ * 14. `vendor_application_approved` — Sent when Admin approves a brand partner application.
+ */
+export function vendorApplicationApprovedEmail(
+  data: VendorApplicationApprovedEmailData,
+): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const cleanHandle = (
+    data.preferredHandle ||
+    data.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  ).replace(/^\/+|\/+$/g, '')
+  const reservedLink = `${baseUrl}/store/${cleanHandle}`
+  const waBase = (data.whatsappUrl || DEFAULT_WHATSAPP_URL).split('?')[0]
+  const onboardingWaHref = `${waBase}?text=${encodeURIComponent(
+    `Hello Shop Noma! My brand "${data.brandName}" was just approved and I'm ready to personalize our storefront (${reservedLink}).`,
+  )}`
+  const firstName = firstNameOf(data.contactName)
+
+  const bodyHtml = [
+    paragraph(`Hi ${escapeHtml(firstName)},`),
+    paragraph(
+      `Great news — <strong style="color:#0B1220;">${escapeHtml(data.brandName)}</strong> has been approved to join Shop Noma as an Official Brand Partner.`,
+    ),
+    renderTwoColDetails(
+      {
+        label: 'Approved Brand',
+        value: data.brandName,
+        sub: 'Official Brand Partner',
+      },
+      {
+        label: 'Reserved Storefront Link',
+        value: `/store/${cleanHandle}`,
+        sub: 'Ready to be personalized',
+      },
+    ),
+    leadInLine(
+      'Personalizing your storefront:',
+      `A dedicated Noma onboarding specialist will message you on WhatsApp shortly to collect your logo, banner style, and first batch of products so we can craft your personalized storefront page.`,
+    ),
+    leadInLine(
+      'Want to start right away?',
+      `Tap the button below to open our onboarding chat on WhatsApp and kick off your setup immediately.`,
+      0,
+    ),
+    primaryCta('Chat with Onboarding on WhatsApp', onboardingWaHref),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: `Congratulations! ${data.brandName} is approved on Shop Noma.`,
+    eyebrow: 'Official Brand Partner · Approved',
+    heading: `Welcome to Shop Noma, ${data.brandName}.`,
+    bodyHtml,
+    whatsappUrl: onboardingWaHref,
+  })
+
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    `Great news — ${data.brandName} has been approved to join Shop Noma as an Official Brand Partner!`,
+    `Reserved Storefront Link: ${reservedLink}`,
+    '',
+    'A Noma onboarding specialist will reach out to you on WhatsApp shortly to personalize your storefront and list your products.',
+    `Want to start right away? Chat with us on WhatsApp: ${onboardingWaHref}`,
+    '',
+    'Warm regards,',
+    'The Noma Team',
+  ].join('\n')
+
+  return {
+    subject: `You're approved! Welcome ${data.brandName} to Shop Noma`,
+    html,
+    text,
+  }
+}
+
+export interface AdminNewVendorApplicationEmailData {
+  brandName: string
+  contactName: string
+  whatsappNumber: string
+  email: string
+  socialHandle: string
+  location: string
+  primaryCategory: string
+  catalogSize: string
+  businessType: string
+  brandPitch: string
+  preferredHandle?: string
+  brandAesthetic?: string
+  storefrontUrl?: string
+}
+
+/**
+ * 15. `admin_new_vendor_application` — Instant alert to Admin when a new brand applies.
+ */
+export function adminNewVendorApplicationEmail(
+  data: AdminNewVendorApplicationEmailData,
+): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const reviewUrl = `${baseUrl}/admin/vendor-applications`
+
+  const detailsHtml = renderTwoColDetails(
+    {
+      label: 'Brand & Contact',
+      value: data.brandName,
+      sub: `${data.contactName} · ${data.whatsappNumber}`,
+    },
+    {
+      label: 'Category & Location',
+      value: data.primaryCategory,
+      sub: `${data.location} · ${data.businessType} (${data.catalogSize} items)`,
+    },
+  )
+
+  const bodyHtml = [
+    paragraph(
+      `A new brand partner application just came in from <strong style="color:#0B1220;">${escapeHtml(data.brandName)}</strong>.`,
+    ),
+    detailsHtml,
+    leadInLine('Social / Link:', escapeHtml(data.socialHandle || 'Not provided')),
+    leadInLine(
+      'Preferred Handle & Vibe:',
+      escapeHtml(
+        [
+          data.preferredHandle ? `/store/${data.preferredHandle}` : null,
+          data.brandAesthetic || null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'To be decided on WhatsApp',
+      ),
+    ),
+    leadInLine('Brand Pitch:', escapeHtml(data.brandPitch || '—'), 0),
+    primaryCta('Review Application in Admin', reviewUrl),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: `New brand application: ${data.brandName} (${data.primaryCategory}).`,
+    eyebrow: 'Brand Partner Pipeline',
+    heading: `New application: ${data.brandName}`,
+    bodyHtml,
+    signOff: '— Noma Operations',
+    footerLine2: 'Internal admin notification from Shop Noma.',
+  })
+
+  const text = [
+    `New Brand Partner Application: ${data.brandName}`,
+    `Contact: ${data.contactName} | WhatsApp: ${data.whatsappNumber} | Email: ${data.email}`,
+    `Social: ${data.socialHandle}`,
+    `Category: ${data.primaryCategory} | Location: ${data.location} | Type: ${data.businessType} (${data.catalogSize})`,
+    `Pitch: ${data.brandPitch}`,
+    `Review in Admin: ${reviewUrl}`,
+  ].join('\n')
+
+  return {
+    subject: `New Brand Partner Application: ${data.brandName}`,
+    html,
+    text,
+  }
+}

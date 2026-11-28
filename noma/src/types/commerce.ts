@@ -147,3 +147,25 @@ export type Customer = {
   orders: number
   isGuest?: boolean
 }
+
+export type VendorApplicationStatus = 'pending' | 'approved' | 'declined'
+
+export type VendorApplication = {
+  id: string
+  brandName: string
+  contactName: string
+  whatsappNumber: string
+  email: string
+  socialHandle: string
+  location: string
+  primaryCategory: string
+  catalogSize: '1-10' | '11-50' | '50+'
+  businessType: 'retail' | 'wholesale' | 'both'
+  brandPitch: string
+  preferredHandle?: string
+  brandAesthetic?: string
+  status: VendorApplicationStatus
+  createdAt: string
+  reviewedAt?: string
+  notes?: string
+}

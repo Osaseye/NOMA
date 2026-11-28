@@ -117,6 +117,18 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/sell',
+        element: lazyView(() =>
+          import('../pages/storefront/VendorOnboardingPage').then((m) => m.VendorOnboardingPage),
+        ),
+      },
+      {
+        path: '/vendors/apply',
+        element: lazyView(() =>
+          import('../pages/storefront/VendorOnboardingPage').then((m) => m.VendorOnboardingPage),
+        ),
+      },
+      {
         path: '/about',
         element: lazyView(
           () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
@@ -125,23 +137,20 @@ export const router = createBrowserRouter([
       },
       {
         path: '/support',
-        element: lazyView(
-          () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
-          { type: 'support' },
+        element: lazyView(() =>
+          import('../pages/storefront/HelpPage').then((m) => m.HelpPage),
         ),
       },
       {
         path: '/help',
-        element: lazyView(
-          () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
-          { type: 'support' },
+        element: lazyView(() =>
+          import('../pages/storefront/HelpPage').then((m) => m.HelpPage),
         ),
       },
       {
         path: '/contact',
-        element: lazyView(
-          () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
-          { type: 'support' },
+        element: lazyView(() =>
+          import('../pages/storefront/HelpPage').then((m) => m.HelpPage),
         ),
       },
       {
@@ -281,6 +290,14 @@ export const router = createBrowserRouter([
             path: 'feedback',
             element: lazyView(() =>
               import('../pages/admin/FeedbackPage').then((m) => m.FeedbackPage),
+            ),
+          },
+          {
+            path: 'vendor-applications',
+            element: lazyView(() =>
+              import('../pages/admin/VendorApplicationsPage').then(
+                (m) => m.VendorApplicationsPage,
+              ),
             ),
           },
           {
