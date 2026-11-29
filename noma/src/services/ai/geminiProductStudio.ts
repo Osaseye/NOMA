@@ -1,5 +1,14 @@
 import type { Category } from '../../types/commerce'
 
+export class GeminiAllKeysExhaustedError extends Error {
+  keysTriedCount: number
+  constructor(message: string, keysTriedCount = 0) {
+    super(message)
+    this.name = 'GeminiAllKeysExhaustedError'
+    this.keysTriedCount = keysTriedCount
+  }
+}
+
 export interface GeminiProductStudioResult {
   name: string
   brand: string
@@ -174,16 +183,21 @@ Return ONLY a valid JSON object (no markdown fences) with these exact fields:
 
   const payload = (await workerRes.json().catch(() => null)) as {
     error?: string
+    allKeysExhausted?: boolean
+    keysTriedCount?: number
     copy?: Partial<GeminiProductStudioResult>
     usedKeyLabel?: string
     usedModel?: string
   } | null
 
   if (!workerRes.ok || !payload) {
-    throw new Error(
+    const errMsg =
       payload?.error ||
-        `Gemini scan failed (HTTP ${workerRes.status}). Check your API keys in Admin → Settings.`
-    )
+      `Gemini scan failed (HTTP ${workerRes.status}). Check your API keys in Admin → Settings.`
+    if (payload?.allKeysExhausted || workerRes.status === 502 || workerRes.status === 503) {
+      throw new GeminiAllKeysExhaustedError(errMsg, payload?.keysTriedCount || 0)
+    }
+    throw new Error(errMsg)
   }
 
   const parsedCopy = payload.copy || {}

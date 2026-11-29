@@ -15,7 +15,10 @@ import {
 } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { AdminTitle } from '../../components/admin/AdminTitle'
-import { runGeminiProductStudio } from '../../services/ai/geminiProductStudio'
+import {
+  GeminiAllKeysExhaustedError,
+  runGeminiProductStudio,
+} from '../../services/ai/geminiProductStudio'
 import { storageService } from '../../services/firebase/storageService'
 import { useAdminStore, type BatchImportSettings } from '../../store/adminStore'
 import { useProductStore } from '../../store/productStore'
@@ -45,6 +48,8 @@ interface BatchProductItem {
   stockQty: number
   supplierId: string
   supplierName: string
+  usedKeyLabel?: string
+  publishedProductId?: string
 }
 
 const DEFAULT_BATCH_SETTINGS: BatchImportSettings = {
@@ -63,7 +68,7 @@ function sleep(ms: number) {
 }
 
 export const BatchImportPage: React.FC = () => {
-  const { categories, addProduct } = useProductStore()
+  const { categories, addProduct, deleteProduct } = useProductStore()
   const { suppliers } = useSupplierStore()
   const { settings, updateSettings } = useAdminStore()
 
@@ -71,6 +76,8 @@ export const BatchImportPage: React.FC = () => {
   const pauseRef = useRef(false)
   const runningRef = useRef(false)
   const batchSeqRef = useRef(0)
+  const itemsRef = useRef<BatchProductItem[]>([])
+  const deletedIdsRef = useRef<Set<string>>(new Set())
 
   // Effective batch settings (auto-defaults to sole supplier e.g. Chinwe if none explicitly chosen)
   const batchConfig: BatchImportSettings = useMemo(() => {
@@ -90,6 +97,11 @@ export const BatchImportPage: React.FC = () => {
   const [isRunning, setIsRunning] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
   const [isPublishingAll, setIsPublishingAll] = useState(false)
+  const [batchHaltedReason, setBatchHaltedReason] = useState<string | null>(null)
+
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
 
   const defaultSupplierObj = useMemo(() => {
     if (batchConfig.defaultSupplierId) {
@@ -206,22 +218,46 @@ export const BatchImportPage: React.FC = () => {
   }
 
   const updateItemField = (itemId: string, patch: Partial<BatchProductItem>) => {
+    if (deletedIdsRef.current.has(itemId)) return
     setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it)))
   }
 
-  const removeItem = (itemId: string) => {
-    setItems((prev) => {
-      const target = prev.find((i) => i.id === itemId)
-      target?.previews.forEach((u) => URL.revokeObjectURL(u))
-      return prev.filter((i) => i.id !== itemId)
-    })
+  const removeItem = async (itemId: string) => {
+    const target = itemsRef.current.find((i) => i.id === itemId)
+    if (!target) return
+
+    // Mark deleted immediately so in-flight async steps or Publish All can never resurrect it
+    deletedIdsRef.current.add(itemId)
+    target.previews.forEach((u) => URL.revokeObjectURL(u))
+
+    // Remove its files from rawFiles too so adding more photos never brings it back
+    const filesToRemove = new Set(target.files)
+    setRawFiles((prev) => prev.filter((f) => !filesToRemove.has(f)))
+    setItems((prev) => prev.filter((i) => i.id !== itemId))
+
+    // If this batch item was already published to Firestore, delete the live product as well
+    if (target.status === 'published' && target.publishedProductId) {
+      try {
+        await deleteProduct(target.publishedProductId)
+        toast.success(`Removed "${target.name}" from batch and deleted from store.`)
+      } catch (err) {
+        console.error('Failed to delete published batch product:', err)
+        toast.error('Removed from batch list, but could not delete from store.')
+      }
+    } else {
+      toast.success(target.name ? `Removed "${target.name}" from batch.` : 'Item removed from batch.')
+    }
   }
 
   const clearQueue = () => {
     if (isRunning) return
-    items.forEach((it) => it.previews.forEach((u) => URL.revokeObjectURL(u)))
+    itemsRef.current.forEach((it) => {
+      deletedIdsRef.current.add(it.id)
+      it.previews.forEach((u) => URL.revokeObjectURL(u))
+    })
     setRawFiles([])
     setItems([])
+    setBatchHaltedReason(null)
   }
 
   const publishSingleItem = async (item: BatchProductItem): Promise<boolean> => {
@@ -244,7 +280,7 @@ export const BatchImportPage: React.FC = () => {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-      await addProduct({
+      const created = await addProduct({
         name: item.name.trim(),
         slug: `${slugBase}-${Date.now().toString(36).slice(-4)}`,
         brand: item.brand.trim() || 'Noma Select',
@@ -269,7 +305,7 @@ export const BatchImportPage: React.FC = () => {
         rating: 0,
         reviewsCount: 0,
       })
-      updateItemField(item.id, { status: 'published' })
+      updateItemField(item.id, { status: 'published', publishedProductId: created.id })
       return true
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to publish product'
@@ -278,7 +314,10 @@ export const BatchImportPage: React.FC = () => {
     }
   }
 
-  const processOneItem = async (item: BatchProductItem) => {
+  const processOneItem = async (
+    item: BatchProductItem,
+  ): Promise<'ok' | 'all_keys_exhausted' | 'error'> => {
+    if (deletedIdsRef.current.has(item.id)) return 'ok'
     updateItemField(item.id, { status: 'processing', errorMessage: undefined })
     try {
       // 1. Upload all images in this product group to Cloudflare R2
@@ -289,13 +328,17 @@ export const BatchImportPage: React.FC = () => {
               item.files.map((file) => storageService.uploadImage(file, 'products')),
             )
 
-      // 2. Scan main image (#1) with Gemini Vision + full category/subcategory taxonomy
+      if (deletedIdsRef.current.has(item.id)) return 'ok'
+
+      // 2. Scan main image (#1) with Gemini Vision (iterates Key 1 → Key N automatically)
       const ai = await runGeminiProductStudio({
         file: item.files[0],
         categories,
         apiKey: settings.geminiApiKey,
         extraApiKeys: settings.geminiApiKeys || [],
       })
+
+      if (deletedIdsRef.current.has(item.id)) return 'ok'
 
       const matchedCatObj = categories.find((c) => c.id === ai.category) || categories[0]
       const markupPct = matchedCatObj?.defaultMarkupPercent ?? 20
@@ -323,6 +366,7 @@ export const BatchImportPage: React.FC = () => {
         stockQty: item.stockQty || batchConfig.defaultStockQty || 15,
         supplierId: item.supplierId || defaultSupplierObj?.id || '',
         supplierName: item.supplierName || defaultSupplierObj?.name || '',
+        usedKeyLabel: ai.usedKeyLabel,
         status: 'ready',
       }
 
@@ -331,15 +375,20 @@ export const BatchImportPage: React.FC = () => {
       if (batchConfig.autoPublish && enriched.finalPrice > 0) {
         await publishSingleItem(enriched)
       }
+      return 'ok'
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Scan failed'
       updateItemField(item.id, { status: 'error', errorMessage: msg })
+      if (err instanceof GeminiAllKeysExhaustedError) {
+        return 'all_keys_exhausted'
+      }
+      return 'error'
     }
   }
 
   const runSequentialPipeline = async () => {
     if (runningRef.current) return
-    const pendingIds = items
+    const pendingIds = itemsRef.current
       .filter((it) => it.status === 'queued' || it.status === 'error')
       .map((it) => it.id)
 
@@ -352,6 +401,9 @@ export const BatchImportPage: React.FC = () => {
     pauseRef.current = false
     setIsRunning(true)
     setIsPaused(false)
+    setBatchHaltedReason(null)
+
+    let haltedByExhaustedKeys = false
 
     for (let idx = 0; idx < pendingIds.length; idx++) {
       // Wait cleanly if user paused
@@ -361,18 +413,24 @@ export const BatchImportPage: React.FC = () => {
       if (!runningRef.current) break
 
       const targetId = pendingIds[idx]
-      let snapshot: BatchProductItem | undefined
-      setItems((curr) => {
-        snapshot = curr.find((i) => i.id === targetId)
-        return curr
-      })
-      await sleep(30)
+      if (deletedIdsRef.current.has(targetId)) continue
+
+      const snapshot = itemsRef.current.find((i) => i.id === targetId)
       if (!snapshot || snapshot.status === 'published') continue
 
-      await processOneItem(snapshot)
+      const outcome = await processOneItem(snapshot)
+      if (outcome === 'all_keys_exhausted') {
+        haltedByExhaustedKeys = true
+        runningRef.current = false
+        const reason =
+          'All Gemini API keys were tried and failed/exhausted. The batch was stopped automatically so remaining items stay queued.'
+        setBatchHaltedReason(reason)
+        toast.error(reason)
+        break
+      }
 
-      // Polite sequential pacing between products so Gemini 4-key pool stays reliable
-      if (idx < pendingIds.length - 1 && batchConfig.delaySeconds > 0) {
+      // Polite sequential pacing between products so Gemini key pool stays reliable
+      if (idx < pendingIds.length - 1 && batchConfig.delaySeconds > 0 && runningRef.current) {
         await sleep(batchConfig.delaySeconds * 1000)
       }
     }
@@ -380,7 +438,9 @@ export const BatchImportPage: React.FC = () => {
     runningRef.current = false
     setIsRunning(false)
     setIsPaused(false)
-    toast.success('Sequential batch scan complete!')
+    if (!haltedByExhaustedKeys) {
+      toast.success('Sequential batch scan complete!')
+    }
   }
 
   const togglePause = () => {
@@ -389,7 +449,9 @@ export const BatchImportPage: React.FC = () => {
   }
 
   const handlePublishAllReady = async () => {
-    const readyItems = items.filter((it) => it.status === 'ready')
+    const readyItems = itemsRef.current.filter(
+      (it) => it.status === 'ready' && !deletedIdsRef.current.has(it.id),
+    )
     if (readyItems.length === 0) {
       toast.info('No scanned products are waiting to publish.')
       return
@@ -405,7 +467,9 @@ export const BatchImportPage: React.FC = () => {
     setIsPublishingAll(true)
     let publishedCount = 0
     for (const item of readyItems) {
-      const ok = await publishSingleItem(item)
+      if (deletedIdsRef.current.has(item.id)) continue
+      const latest = itemsRef.current.find((i) => i.id === item.id) || item
+      const ok = await publishSingleItem(latest)
       if (ok) publishedCount++
     }
     setIsPublishingAll(false)
@@ -688,6 +752,12 @@ export const BatchImportPage: React.FC = () => {
                   style={{ width: `${stats.pct}%` }}
                 />
               </div>
+              {batchHaltedReason ? (
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                  <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0" />
+                  <span>{batchHaltedReason}</span>
+                </div>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -834,6 +904,9 @@ export const BatchImportPage: React.FC = () => {
                             <span>Brand: {item.brand}</span>
                             {item.supplierName ? <span>· Supplier: {item.supplierName}</span> : null}
                             {item.badge ? <span>· Badge: {item.badge}</span> : null}
+                            {item.usedKeyLabel ? (
+                              <span className="text-slate-400">· {item.usedKeyLabel}</span>
+                            ) : null}
                           </div>
                         </div>
 
