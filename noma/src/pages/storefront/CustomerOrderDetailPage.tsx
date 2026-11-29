@@ -19,9 +19,10 @@ import {
   WarningCircle,
   WhatsappLogo,
 } from '@phosphor-icons/react'
-import { motion } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { brand } from '../../constants/brand'
 import { orderService } from '../../services/firebase/orderService'
 import { useAdminStore } from '../../store/adminStore'
@@ -186,36 +187,54 @@ export function CustomerOrderDetailPage() {
     order: Order | null
   } | null>(null)
 
+  // Real-time Firestore listener so Admin status updates animate live on both guest & signed-in views!
   useEffect(() => {
-    if (!decodedOrderId || memoryOrder) return
-
+    if (!decodedOrderId) return
+    const targetDocId = memoryOrder?.id || decodedOrderId
     let active = true
 
-    const loadOrder = async () => {
-      try {
-        let found = await orderService.getOrderById(decodedOrderId)
-        if (!found && decodedOrderId !== decodedOrderId.toUpperCase()) {
-          found = await orderService.getOrderById(decodedOrderId.toUpperCase())
-        }
-        if (!active) return
-        setRemoteLookup({ queryId: decodedOrderId, order: found })
-      } catch {
-        if (!active) return
+    const unsub = orderService.subscribeOrderById(targetDocId, (liveOrder) => {
+      if (!active) return
+      if (liveOrder) {
+        setRemoteLookup({ queryId: decodedOrderId, order: liveOrder })
+      } else if (targetDocId !== targetDocId.toUpperCase()) {
+        // Fallback lookup for lowercase input
+        orderService
+          .getOrderById(targetDocId.toUpperCase())
+          .then((upperFound) => {
+            if (!active) return
+            setRemoteLookup({ queryId: decodedOrderId, order: upperFound })
+          })
+          .catch(() => {
+            if (!active) return
+            setRemoteLookup({ queryId: decodedOrderId, order: null })
+          })
+      } else {
         setRemoteLookup({ queryId: decodedOrderId, order: null })
       }
-    }
-
-    void loadOrder()
+    })
 
     return () => {
       active = false
+      unsub()
     }
-  }, [decodedOrderId, memoryOrder])
+  }, [decodedOrderId, memoryOrder?.id])
 
   const hasResolvedRemote = remoteLookup?.queryId === decodedOrderId
-  const order = memoryOrder ?? (hasResolvedRemote ? remoteLookup.order : null)
+  const order = (hasResolvedRemote && remoteLookup.order) ? remoteLookup.order : memoryOrder
   const isLoading = Boolean(decodedOrderId) && !memoryOrder && !hasResolvedRemote
   const notFound = !decodedOrderId || (!memoryOrder && hasResolvedRemote && !remoteLookup.order)
+
+  // Notify shopper smoothly whenever Admin updates status live while page is open
+  const prevStatusRef = useRef<OrderStatus | null>(null)
+  useEffect(() => {
+    if (!order) return
+    if (prevStatusRef.current && prevStatusRef.current !== order.status) {
+      const nextHeadline = getStatusHeadline(order.status)
+      toast.success(`Live update: ${nextHeadline.title}`)
+    }
+    prevStatusRef.current = order.status
+  }, [order])
 
   const whatsappUrl = buildWhatsAppSupportUrl(
     settingsWhatsapp || brand.whatsappNumber,
@@ -366,41 +385,50 @@ export function CustomerOrderDetailPage() {
           aria-label="Order fulfillment status"
           className="mb-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
         >
-          {/* Current Status Banner */}
+          {/* Current Status Banner (Animates live when Admin updates status) */}
           <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 bg-[#F4F4F5] p-5 sm:p-7 lg:flex-row lg:items-center">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {isCancelled ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1 text-xs font-semibold text-white">
-                    <WarningCircle size={14} weight="fill" className="text-[#FEB719]" />
-                    <span>{statusCopy.badgeLabel}</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[#1049EB] px-3.5 py-1 text-xs font-semibold text-white">
-                    <span className="relative flex h-2 w-2">
-                      {!isDelivered ? (
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FEB719] opacity-80" />
-                      ) : null}
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FEB719]" />
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={order.status}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className="space-y-2"
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {isCancelled ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1 text-xs font-semibold text-white">
+                      <WarningCircle size={14} weight="fill" className="text-[#FEB719]" />
+                      <span>{statusCopy.badgeLabel}</span>
                     </span>
-                    <span>Current Status: {statusCopy.badgeLabel}</span>
-                  </span>
-                )}
+                  ) : (
+                    <span className="inline-flex items-center gap-2 rounded-full bg-[#1049EB] px-3.5 py-1 text-xs font-semibold text-white">
+                      <span className="relative flex h-2 w-2">
+                        {!isDelivered ? (
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FEB719] opacity-80" />
+                        ) : null}
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#FEB719]" />
+                      </span>
+                      <span>Current Status: {statusCopy.badgeLabel}</span>
+                    </span>
+                  )}
 
-                {!isCancelled ? (
-                  <span className="text-xs font-medium text-slate-500">
-                    Step {activeStepIndex + 1} of {FULFILLMENT_STEPS.length}
-                  </span>
-                ) : null}
-              </div>
+                  {!isCancelled ? (
+                    <span className="text-xs font-medium text-slate-500">
+                      Step {activeStepIndex + 1} of {FULFILLMENT_STEPS.length}
+                    </span>
+                  ) : null}
+                </div>
 
-              <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                {statusCopy.title}
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
-                {statusCopy.subtitle}
-              </p>
-            </div>
+                <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {statusCopy.title}
+                </h2>
+                <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+                  {statusCopy.subtitle}
+                </p>
+              </motion.div>
+            </AnimatePresence>
 
             {nextStep ? (
               <div className="shrink-0 rounded-xl border border-slate-200/80 bg-white px-4 py-3 lg:max-w-xs">
@@ -478,17 +506,19 @@ export function CustomerOrderDetailPage() {
                 {/* Desktop Horizontal 5-Step Progression */}
                 <div className="hidden lg:block">
                   <div className="relative grid grid-cols-5 gap-4">
-                    {/* Connecting Track Line */}
+                    {/* Animated Connecting Track Line */}
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute left-[10%] right-[10%] top-5 h-0.5 bg-slate-200"
                     />
-                    <div
+                    <motion.div
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-[10%] top-5 h-0.5 bg-[#1049EB] transition-all duration-500"
-                      style={{
+                      className="pointer-events-none absolute left-[10%] top-5 h-0.5 bg-[#1049EB]"
+                      initial={false}
+                      animate={{
                         width: `${(activeStepIndex / (FULFILLMENT_STEPS.length - 1)) * 80}%`,
                       }}
+                      transition={{ type: 'spring', stiffness: 120, damping: 20 }}
                     />
 
                     {FULFILLMENT_STEPS.map((step, index) => {
@@ -510,18 +540,35 @@ export function CustomerOrderDetailPage() {
 
                       return (
                         <div key={step.key} className="relative flex flex-col items-center text-center">
-                          {/* Step Node */}
-                          <div
-                            className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full transition-all ${
+                          {/* Step Node with Live Spring Motion */}
+                          <motion.div
+                            layout
+                            animate={
+                              isCurrent
+                                ? { scale: [1, 1.12, 1.04] }
+                                : isCompleted
+                                  ? { scale: 1 }
+                                  : { scale: 0.96 }
+                            }
+                            transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                            className={`relative z-10 flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-300 ${
                               isCompleted
                                 ? 'bg-[#1049EB] text-white shadow-xs'
                                 : isCurrent
-                                  ? 'border-2 border-[#1049EB] bg-white text-[#1049EB] ring-4 ring-[#FEB719]/30'
+                                  ? 'border-2 border-[#1049EB] bg-white text-[#1049EB] ring-4 ring-[#FEB719]/35'
                                   : 'border border-slate-300 bg-white text-slate-400'
                             }`}
                           >
                             {isCompleted ? (
-                              <Check size={18} weight="bold" />
+                              <motion.span
+                                key={`check-${step.key}`}
+                                initial={{ scale: 0, rotate: -25 }}
+                                animate={{ scale: 1, rotate: 0 }}
+                                transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                                className="inline-flex"
+                              >
+                                <Check size={18} weight="bold" />
+                              </motion.span>
                             ) : isCurrent ? (
                               <span className="relative flex h-3 w-3">
                                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FEB719] opacity-75" />
@@ -530,7 +577,7 @@ export function CustomerOrderDetailPage() {
                             ) : (
                               <IconComponent size={17} weight="regular" />
                             )}
-                          </div>
+                          </motion.div>
 
                           {/* Step Card */}
                           <div

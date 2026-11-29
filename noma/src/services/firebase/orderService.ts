@@ -116,6 +116,31 @@ function generateOrderId(): string {
 }
 
 export const orderService = {
+  subscribeOrderById: (
+    orderId: string,
+    callback: (order: Order | null) => void,
+  ) => {
+    const cleanId = orderId.trim()
+    if (!cleanId) {
+      callback(null)
+      return () => {}
+    }
+    const orderRef = doc(db, ORDERS_COLLECTION, cleanId)
+    return onSnapshot(
+      orderRef,
+      (snap) => {
+        if (!snap.exists()) {
+          callback(null)
+          return
+        }
+        callback(mapFirestoreOrder(snap.id, snap.data()))
+      },
+      (err) => {
+        console.warn('Order live subscription notice:', err?.message || err)
+      },
+    )
+  },
+
   subscribeOrders: (callback: (orders: Order[]) => void) => {
     const q = query(collection(db, ORDERS_COLLECTION), orderBy('createdAt', 'desc'))
     return onSnapshot(

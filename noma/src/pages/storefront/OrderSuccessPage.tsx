@@ -1,4 +1,5 @@
 import { ArrowRight, CheckCircle, Package } from '@phosphor-icons/react'
+import { motion } from 'motion/react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { brand } from '../../constants/brand'
 import type { Order } from '../../types/commerce'
@@ -21,18 +22,38 @@ export function OrderSuccessPage() {
     : 0
 
   return (
-    <div className="flex min-h-[75vh] items-center justify-center bg-white px-4 py-12">
-      <div className="w-full max-w-lg">
-        <div className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-7 text-center shadow-2xs sm:p-10">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#1049EB] text-white ring-4 ring-[#FEB719]/35">
-            <CheckCircle size={28} weight="fill" />
+    <div className="flex min-h-[78vh] items-center justify-center bg-white px-4 py-10 sm:py-14">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-lg"
+      >
+        <div className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-6 text-center sm:p-10">
+          {/* Editorial Order Confirmed Illustration */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 22, delay: 0.08 }}
+            className="mb-3 w-52 sm:w-60"
+          >
+            <img
+              src="/images/order-success-editorial.jpg"
+              alt="Order confirmed — thank you for shopping with Shop Noma"
+              className="mx-auto h-auto w-full object-contain"
+            />
+          </motion.div>
+
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1049EB]">
+            <CheckCircle size={15} weight="fill" className="text-[#1049EB]" />
+            <span>Payment Confirmed</span>
           </div>
 
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Order Confirmed
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+            Thank you for your order!
           </h1>
           <p className="mt-2 max-w-[44ch] text-sm leading-relaxed text-slate-500">
-            Thank you for shopping with {brand.name}. Your order has been received and queued for dispatch.
+            Your {brand.name} order has been received, confirmed, and queued for our fulfillment team.
           </p>
 
           {/* Receipt Card */}
@@ -67,7 +88,7 @@ export function OrderSuccessPage() {
               </div>
             ) : (
               <p className="border-t border-slate-200/80 pt-3 text-xs leading-relaxed text-slate-500">
-                Keep your order reference handy to monitor dispatch updates from your tracking page.
+                Keep your order reference handy to monitor live dispatch updates from your tracking page.
               </p>
             )}
           </div>
@@ -75,10 +96,10 @@ export function OrderSuccessPage() {
           {/* Actions */}
           <div className="flex w-full flex-col gap-2.5">
             <Link
-              to={orderId ? `/orders?id=${encodeURIComponent(orderId)}` : '/orders'}
+              to={orderId ? `/orders/${encodeURIComponent(orderId)}` : '/orders'}
               className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#1049EB] text-sm font-semibold text-white transition-colors hover:bg-[#0D3EC7]"
             >
-              <span>Track Your Order</span>
+              <span>Track Your Order Live</span>
             </Link>
             <Link
               to="/catalog"
@@ -89,7 +110,7 @@ export function OrderSuccessPage() {
             </Link>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   )
 }
