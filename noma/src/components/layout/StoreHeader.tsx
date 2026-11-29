@@ -181,23 +181,23 @@ export const StoreHeader: React.FC = () => {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white">
         {/* Main Wide Header Row (Reduced side margin: max-w-[1600px] px-3 sm:px-5 lg:px-6) */}
-        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-4 px-3 sm:px-5 lg:px-6">
+        <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-5 lg:px-6">
           {/* Left: Hamburger + Noma Logo */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-800 transition-colors hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-800 transition-colors hover:bg-slate-100 sm:h-10 sm:w-10 lg:hidden"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open menu"
             >
-              <List size={22} weight="regular" />
+              <List size={21} weight="regular" />
             </button>
 
             <Link to="/" className="flex shrink-0 items-center">
               <img
                 src="/logo.PNG"
                 alt="Noma"
-                className="h-8 w-auto object-contain sm:h-9"
+                className="h-7 w-auto object-contain sm:h-9"
               />
             </Link>
           </div>
@@ -333,11 +333,11 @@ export const StoreHeader: React.FC = () => {
             ) : null}
           </div>
 
-          {/* Right: Clean Neutral Actions (Zero loud blue) */}
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          {/* Right: Clean Neutral Actions (Wishlist & Account live in Mobile Drawer on <sm so Bag never clips on 360px screens) */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link
               to="/wishlist"
-              className="relative inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+              className="relative hidden h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 sm:inline-flex"
               title="Saved Wishlist"
             >
               <Heart
@@ -345,7 +345,7 @@ export const StoreHeader: React.FC = () => {
                 weight={wishlistCount > 0 ? 'fill' : 'regular'}
                 className={wishlistCount > 0 ? 'text-rose-500' : ''}
               />
-              <span className="hidden sm:inline">Wishlist</span>
+              <span className="hidden md:inline">Wishlist</span>
               {wishlistCount > 0 ? (
                 <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold text-white">
                   {wishlistCount}
@@ -355,20 +355,20 @@ export const StoreHeader: React.FC = () => {
 
             <Link
               to="/account"
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+              className="hidden h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 sm:inline-flex"
               title="Account"
             >
               <User size={20} weight="regular" />
               <span className="hidden lg:inline">Account</span>
             </Link>
 
-            {/* Sleek Charcoal Bag Button (Odometer count roll + icon nudge + gold ring pulse) */}
+            {/* Sleek Charcoal Bag Button (Always comfortably visible on 320px–360px phones) */}
             <motion.button
               type="button"
               onClick={openDrawer}
               animate={bagPulseId ? { scale: [1, 1.05, 0.98, 1] } : { scale: 1 }}
               transition={{ duration: 0.38, ease: 'easeOut' }}
-              className="relative inline-flex h-10 items-center gap-2 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:h-10 sm:gap-2 sm:px-4"
               aria-label="Open Shopping Bag"
             >
               <motion.span

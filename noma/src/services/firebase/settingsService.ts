@@ -68,13 +68,14 @@ export const initialSiteSettings: SiteSettings = {
   payOnDeliveryEnabled: false,
   batchImport: {
     imagesPerProduct: 2,
+    concurrency: 2,
     defaultSupplierId: '',
     defaultBasePrice: 0,
     defaultStockQty: 15,
     skipSizes: true,
     autoAssignBadge: true,
     autoPublish: false,
-    delaySeconds: 2,
+    delaySeconds: 1,
   },
 }
 

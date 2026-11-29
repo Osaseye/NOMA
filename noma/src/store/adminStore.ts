@@ -59,6 +59,7 @@ export interface DeliveryRider {
 
 export interface BatchImportSettings {
   imagesPerProduct: number
+  concurrency?: number
   defaultSupplierId?: string
   defaultBasePrice: number
   defaultStockQty: number

@@ -54,13 +54,14 @@ interface BatchProductItem {
 
 const DEFAULT_BATCH_SETTINGS: BatchImportSettings = {
   imagesPerProduct: 2,
+  concurrency: 2,
   defaultSupplierId: '',
   defaultBasePrice: 0,
   defaultStockQty: 15,
   skipSizes: true,
   autoAssignBadge: true,
   autoPublish: false,
-  delaySeconds: 2,
+  delaySeconds: 1,
 }
 
 function sleep(ms: number) {
@@ -397,49 +398,69 @@ export const BatchImportPage: React.FC = () => {
       return
     }
 
+    const workerCount = Math.max(
+      1,
+      Math.min(10, Number(batchConfig.concurrency) || 2, pendingIds.length),
+    )
+
     runningRef.current = true
     pauseRef.current = false
     setIsRunning(true)
     setIsPaused(false)
     setBatchHaltedReason(null)
 
+    let nextIndex = 0
     let haltedByExhaustedKeys = false
 
-    for (let idx = 0; idx < pendingIds.length; idx++) {
-      // Wait cleanly if user paused
-      while (pauseRef.current && runningRef.current) {
-        await sleep(350)
-      }
-      if (!runningRef.current) break
-
-      const targetId = pendingIds[idx]
-      if (deletedIdsRef.current.has(targetId)) continue
-
-      const snapshot = itemsRef.current.find((i) => i.id === targetId)
-      if (!snapshot || snapshot.status === 'published') continue
-
-      const outcome = await processOneItem(snapshot)
-      if (outcome === 'all_keys_exhausted') {
-        haltedByExhaustedKeys = true
-        runningRef.current = false
-        const reason =
-          'All Gemini API keys were tried and failed/exhausted. The batch was stopped automatically so remaining items stay queued.'
-        setBatchHaltedReason(reason)
-        toast.error(reason)
-        break
+    const workerLoop = async (workerIndex: number) => {
+      // Stagger worker starts slightly (250ms apart) so each worker hits a distinct Gemini key
+      if (workerIndex > 0) {
+        await sleep(workerIndex * 250)
       }
 
-      // Polite sequential pacing between products so Gemini key pool stays reliable
-      if (idx < pendingIds.length - 1 && batchConfig.delaySeconds > 0 && runningRef.current) {
-        await sleep(batchConfig.delaySeconds * 1000)
+      while (runningRef.current) {
+        while (pauseRef.current && runningRef.current) {
+          await sleep(350)
+        }
+        if (!runningRef.current) break
+
+        const currentIdx = nextIndex
+        if (currentIdx >= pendingIds.length) break
+        nextIndex += 1
+
+        const targetId = pendingIds[currentIdx]
+        if (deletedIdsRef.current.has(targetId)) continue
+
+        const snapshot = itemsRef.current.find((i) => i.id === targetId)
+        if (!snapshot || snapshot.status === 'published') continue
+
+        const outcome = await processOneItem(snapshot)
+        if (outcome === 'all_keys_exhausted') {
+          if (!haltedByExhaustedKeys) {
+            haltedByExhaustedKeys = true
+            runningRef.current = false
+            const reason =
+              'All Gemini API keys were tried and failed/exhausted. The entire batch was stopped automatically so remaining items stay queued.'
+            setBatchHaltedReason(reason)
+            toast.error(reason)
+          }
+          break
+        }
+
+        // Brief pacing before this worker picks up its next product
+        if (nextIndex < pendingIds.length && batchConfig.delaySeconds > 0 && runningRef.current) {
+          await sleep(batchConfig.delaySeconds * 1000)
+        }
       }
     }
+
+    await Promise.all(Array.from({ length: workerCount }, (_, idx) => workerLoop(idx)))
 
     runningRef.current = false
     setIsRunning(false)
     setIsPaused(false)
     if (!haltedByExhaustedKeys) {
-      toast.success('Sequential batch scan complete!')
+      toast.success(`Batch scan complete (${workerCount} parallel worker${workerCount > 1 ? 's' : ''})!`)
     }
   }
 
@@ -534,7 +555,7 @@ export const BatchImportPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Images Per Product
@@ -557,6 +578,32 @@ export const BatchImportPage: React.FC = () => {
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
                 2 = main + 2nd photo (100 imgs → 50 items)
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="batch-concurrency"
+                className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+              >
+                Parallel Products (Keys)
+              </label>
+              <select
+                id="batch-concurrency"
+                value={batchConfig.concurrency || 2}
+                onChange={(e) =>
+                  saveBatchSetting({ concurrency: Math.max(1, Math.min(10, Number(e.target.value))) })
+                }
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-950 focus:border-[#1049EB] focus:outline-none"
+              >
+                {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n} product{n > 1 ? 's' : ''} at a time ({n} key{n > 1 ? 's' : ''})
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Set to 10 to run all 10 keys simultaneously
               </p>
             </div>
 
@@ -634,6 +681,7 @@ export const BatchImportPage: React.FC = () => {
                   className="h-9 w-1/2 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-950 focus:border-[#1049EB] focus:outline-none"
                   title="Delay between sequential scans"
                 >
+                  <option value={0}>0s (Fastest)</option>
                   <option value={1}>1s pace</option>
                   <option value={2}>2s pace</option>
                   <option value={3}>3s pace</option>
@@ -769,7 +817,9 @@ export const BatchImportPage: React.FC = () => {
                 >
                   <Sparkle size={15} weight="fill" />
                   <span>
-                    {stats.done > 0 ? 'Resume / Retry Remaining' : 'Start Sequential AI Scan'}
+                    {stats.done > 0
+                      ? `Resume / Retry (${batchConfig.concurrency || 2}x Parallel)`
+                      : `Start AI Scan (${batchConfig.concurrency || 2}x Parallel)`}
                   </span>
                 </button>
               ) : (
