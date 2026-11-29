@@ -66,6 +66,16 @@ export const initialSiteSettings: SiteSettings = {
   freeDeliveryThreshold: 250000,
   bulkyItemSurcharge: 4000,
   payOnDeliveryEnabled: false,
+  batchImport: {
+    imagesPerProduct: 2,
+    defaultSupplierId: '',
+    defaultBasePrice: 0,
+    defaultStockQty: 15,
+    skipSizes: true,
+    autoAssignBadge: true,
+    autoPublish: false,
+    delaySeconds: 2,
+  },
 }
 
 function sanitizeAnnouncementText(raw?: string): string {
@@ -125,6 +135,12 @@ export const settingsService = {
               typeof data.payOnDeliveryEnabled === 'boolean'
                 ? data.payOnDeliveryEnabled
                 : false,
+            batchImport: data.batchImport
+              ? {
+                  ...initialSiteSettings.batchImport!,
+                  ...data.batchImport,
+                }
+              : initialSiteSettings.batchImport,
           })
         } else {
           setDoc(SETTINGS_DOC_REF, {

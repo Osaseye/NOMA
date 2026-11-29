@@ -532,11 +532,13 @@ export const BatchImportPage: React.FC = () => {
                 type="number"
                 min={0}
                 step={500}
-                value={batchConfig.defaultBasePrice}
-                onChange={(e) =>
-                  saveBatchSetting({ defaultBasePrice: Math.max(0, Number(e.target.value)) })
-                }
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-950 focus:border-[#1049EB] focus:outline-none"
+                placeholder="0"
+                value={batchConfig.defaultBasePrice === 0 ? '' : batchConfig.defaultBasePrice}
+                onChange={(e) => {
+                  const val = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value))
+                  saveBatchSetting({ defaultBasePrice: Number.isNaN(val) ? 0 : val })
+                }}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-950 placeholder:text-slate-400 focus:border-[#1049EB] focus:outline-none"
               />
               <p className="mt-1 text-[11px] text-slate-400">
                 Leave 0 to enter price per item in review
