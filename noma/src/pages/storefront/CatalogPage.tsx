@@ -11,7 +11,8 @@ import {
   Star,
   X,
 } from '@phosphor-icons/react'
-import { useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ProductCard } from '../../components/commerce/ProductCard'
@@ -94,13 +95,34 @@ export function CatalogPage() {
   const [minRating, setMinRating] = useState<number | null>(null)
   const [maxPriceFilter, setMaxPriceFilter] = useState<number>(2000000)
   const [filtersPanelOpen, setFiltersPanelOpen] = useState(false)
-  const [pageState, setPageState] = useState<{ categoryKey: string; page: number }>({
+  const [pageState, setPageState] = useState<{
+    categoryKey: string
+    page: number
+    direction: number
+  }>({
     categoryKey: activeCategoryKey,
     page: 1,
+    direction: 1,
   })
+  const catalogTopRef = useRef<HTMLDivElement>(null)
 
-  const setCurrentPage = (nextPage: number) => {
-    setPageState({ categoryKey: activeCategoryKey, page: nextPage })
+  const setCurrentPage = (nextPage: number, shouldScroll = false) => {
+    setPageState((prev) => {
+      const prevPage = prev.categoryKey === activeCategoryKey ? prev.page : 1
+      return {
+        categoryKey: activeCategoryKey,
+        page: nextPage,
+        direction: nextPage >= prevPage ? 1 : -1,
+      }
+    })
+    if (shouldScroll) {
+      if (catalogTopRef.current) {
+        const y = catalogTopRef.current.getBoundingClientRect().top + window.scrollY - 96
+        window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+    }
   }
 
   const activeCategory = useMemo(() => {
@@ -279,7 +301,7 @@ export function CatalogPage() {
     (activeSubCategory !== 'all' ? 1 : 0)
 
   return (
-    <div className="min-h-screen pb-20 pt-5 text-slate-900">
+    <div ref={catalogTopRef} className="min-h-screen pb-20 pt-5 text-slate-900">
       <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-6">
         {/* ONE Single Unified Header & Filter Bar (Eliminates the 3 redundant stacked filter levels!) */}
         <div className="mb-6 border-b border-slate-200 pb-4">
@@ -518,7 +540,15 @@ export function CatalogPage() {
           ) : null}
         </div>
 
-        {/* Wide 4-Column Product Grid */}
+        {/* Wide 4-Column Product Grid with Smooth Page Transition */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${activeCategoryKey}-${activeSubCategory}-${currentPage}-${viewMode}-${sort}`}
+            initial={{ opacity: 0, y: 14, x: pageState.direction * 14 }}
+            animate={{ opacity: 1, y: 0, x: 0 }}
+            exit={{ opacity: 0, y: -8, x: pageState.direction * -14 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          >
         {paginatedProducts.length === 0 ? (
           <EmptyState
             title="No products match your filters"
@@ -643,6 +673,8 @@ export function CatalogPage() {
             })}
           </div>
         )}
+          </motion.div>
+        </AnimatePresence>
 
         {/* Neutral Pagination */}
         {totalPages > 1 ? (
@@ -653,7 +685,7 @@ export function CatalogPage() {
             <button
               type="button"
               disabled={currentPage <= 1}
-              onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+              onClick={() => setCurrentPage(Math.max(1, currentPage - 1), true)}
               aria-label="Previous page"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40"
             >
@@ -669,7 +701,7 @@ export function CatalogPage() {
                 <button
                   key={entry}
                   type="button"
-                  onClick={() => setCurrentPage(entry)}
+                  onClick={() => setCurrentPage(entry, true)}
                   aria-current={entry === currentPage ? 'page' : undefined}
                   className={`flex h-9 min-w-[36px] items-center justify-center rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                     entry === currentPage
@@ -685,7 +717,7 @@ export function CatalogPage() {
             <button
               type="button"
               disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+              onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1), true)}
               aria-label="Next page"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40"
             >

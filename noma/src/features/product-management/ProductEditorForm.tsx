@@ -62,7 +62,14 @@ export function ProductEditorForm({ product }: { product?: Product }) {
   const [subCategoryInput, setSubCategoryInput] = useState<string | null>(null)
   const subCategory = subCategoryInput !== null ? subCategoryInput : initialSubCategory
 
-  const [supplierId, setSupplierId] = useState(product?.supplierId || '')
+  const [supplierIdInput, setSupplierIdInput] = useState<string | null>(
+    product?.supplierId ?? null,
+  )
+  const defaultSupplierId =
+    settings.batchImport?.defaultSupplierId || (suppliers.length === 1 ? suppliers[0].id : '')
+  const supplierId =
+    supplierIdInput !== null ? supplierIdInput : isEditing ? product?.supplierId || '' : defaultSupplierId
+  const setSupplierId = (val: string) => setSupplierIdInput(val)
   const [brand, setBrand] = useState(product?.brand || 'Noma')
   const [basePrice, setBasePrice] = useState<number>(product?.basePrice ?? 100000)
   const [finalPrice, setFinalPrice] = useState<number>(product?.finalPrice ?? 120000)
@@ -108,36 +115,46 @@ export function ProductEditorForm({ product }: { product?: Product }) {
   const [successMsg, setSuccessMsg] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Gemini AI Product Description & Metadata Pipeline State
-  const [studioRawFile, setStudioRawFile] = useState<File | null>(null)
-  const [studioRawPreview, setStudioRawPreview] = useState<string>('')
+  // Gemini AI Product Description & Metadata Pipeline State (supports 1 or multiple photos at once!)
+  const [studioRawFiles, setStudioRawFiles] = useState<File[]>([])
+  const [studioRawPreviews, setStudioRawPreviews] = useState<string[]>([])
   const [studioNotes, setStudioNotes] = useState('')
   const [studioRunning, setStudioRunning] = useState(false)
 
   const handleSelectStudioPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const fileList = e.target.files
+    if (!fileList || fileList.length === 0) return
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'))
     e.target.value = ''
-    setStudioRawFile(file)
-    const reader = new FileReader()
-    reader.onload = () => setStudioRawPreview(String(reader.result || ''))
-    reader.readAsDataURL(file)
+    if (files.length === 0) return
+    setStudioRawFiles(files)
+    Promise.all(
+      files.map(
+        (file) =>
+          new Promise<string>((resolve) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result || ''))
+            reader.onerror = () => resolve('')
+            reader.readAsDataURL(file)
+          }),
+      ),
+    ).then((urls) => setStudioRawPreviews(urls.filter(Boolean)))
   }
 
   const handleRunGeminiStudioPipeline = async () => {
-    if (!studioRawFile) {
-      toast.error('Select a product photo first.')
+    if (studioRawFiles.length === 0) {
+      toast.error('Select at least one product photo first.')
       return
     }
     setStudioRunning(true)
     const toastId = toast.loading(
-      'Uploading photo to Cloudflare R2 & scanning with Gemini AI to write product details...'
+      `Uploading ${studioRawFiles.length} photo(s) to Cloudflare R2 & scanning with Gemini AI...`,
     )
     try {
-      const [uploadedUrl, result] = await Promise.all([
-        storageService.uploadImage(studioRawFile, 'products'),
+      const [uploadedUrls, result] = await Promise.all([
+        Promise.all(studioRawFiles.map((file) => storageService.uploadImage(file, 'products'))),
         runGeminiProductStudio({
-          file: studioRawFile,
+          file: studioRawFiles[0],
           adminNotes: studioNotes,
           categories,
           apiKey: settings.geminiApiKey,
@@ -145,7 +162,7 @@ export function ProductEditorForm({ product }: { product?: Product }) {
         }),
       ])
 
-      setImages((prev) => [uploadedUrl, ...prev])
+      setImages((prev) => [...uploadedUrls, ...prev])
       if (result.name) setName(result.name)
       if (result.brand) setBrand(result.brand)
       if (result.category && categories.some((c) => c.id === result.category)) {
@@ -158,8 +175,10 @@ export function ProductEditorForm({ product }: { product?: Product }) {
       if (result.badge) setBadge(result.badge)
 
       toast.success(
-        `Photo uploaded to Cloudflare R2 & product details generated (${result.usedKeyLabel || 'Gemini AI'})!`,
-        { id: toastId }
+        `Uploaded ${uploadedUrls.length} photo(s) & auto-filled details${
+          result.subCategory ? ` (${result.subCategory})` : ''
+        }!`,
+        { id: toastId },
       )
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Gemini scan failed'
@@ -468,7 +487,7 @@ export function ProductEditorForm({ product }: { product?: Product }) {
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Select a product photo to upload it untouched to Cloudflare R2 while Gemini scans it and auto-fills the title, category, description, features, and box contents.
+              Select 1 or more product photos (e.g. main + 2nd angle) to upload them together to Cloudflare R2 while Gemini scans the main photo and auto-fills title, category, subcategory, description, features, and box contents.
             </p>
           </div>
 
@@ -476,6 +495,7 @@ export function ProductEditorForm({ product }: { product?: Product }) {
             ref={studioInputRef}
             type="file"
             accept="image/*"
+            multiple
             onChange={handleSelectStudioPhoto}
             className="hidden"
           />
@@ -486,18 +506,32 @@ export function ProductEditorForm({ product }: { product?: Product }) {
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:border-slate-950"
           >
             <Camera size={15} weight="bold" />
-            <span>{studioRawFile ? 'Change Photo' : 'Select Product Photo'}</span>
+            <span>
+              {studioRawFiles.length > 0
+                ? `${studioRawFiles.length} Photo${studioRawFiles.length > 1 ? 's' : ''} Selected`
+                : 'Select Product Photo(s)'}
+            </span>
           </button>
         </div>
 
         <div className="mt-4 flex flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            {studioRawPreview ? (
-              <img
-                src={studioRawPreview}
-                alt="Selected product"
-                className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 bg-white object-cover"
-              />
+            {studioRawPreviews.length > 0 ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {studioRawPreviews.slice(0, 3).map((src, idx) => (
+                  <img
+                    key={`studio-preview-${idx}`}
+                    src={src}
+                    alt={`Selected product ${idx + 1}`}
+                    className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 bg-white object-cover"
+                  />
+                ))}
+                {studioRawPreviews.length > 3 ? (
+                  <span className="text-[11px] font-bold text-slate-500">
+                    +{studioRawPreviews.length - 3}
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <button
                 type="button"
@@ -505,7 +539,7 @@ export function ProductEditorForm({ product }: { product?: Product }) {
                 className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white text-[10px] font-semibold text-slate-500 hover:border-slate-950 hover:text-slate-950"
               >
                 <UploadSimple size={15} />
-                <span>Photo</span>
+                <span>Photo(s)</span>
               </button>
             )}
 
@@ -524,7 +558,7 @@ export function ProductEditorForm({ product }: { product?: Product }) {
 
             <button
               type="button"
-              disabled={!studioRawFile || studioRunning}
+              disabled={studioRawFiles.length === 0 || studioRunning}
               onClick={handleRunGeminiStudioPipeline}
               className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-end rounded-lg bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
             >

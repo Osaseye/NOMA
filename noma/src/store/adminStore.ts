@@ -57,6 +57,17 @@ export interface DeliveryRider {
   active: boolean
 }
 
+export interface BatchImportSettings {
+  imagesPerProduct: number
+  defaultSupplierId?: string
+  defaultBasePrice: number
+  defaultStockQty: number
+  skipSizes: boolean
+  autoAssignBadge: boolean
+  autoPublish: boolean
+  delaySeconds: number
+}
+
 export interface SiteSettings {
   allProductsBannerImage?: string
   heroBanners: HeroBanner[]
@@ -79,6 +90,7 @@ export interface SiteSettings {
   freeDeliveryThreshold?: number
   bulkyItemSurcharge?: number
   payOnDeliveryEnabled?: boolean
+  batchImport?: BatchImportSettings
 }
 
 interface AdminState {

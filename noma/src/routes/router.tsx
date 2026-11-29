@@ -251,6 +251,12 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: 'products/batch',
+            element: lazyView(() =>
+              import('../pages/admin/BatchImportPage').then((m) => m.BatchImportPage),
+            ),
+          },
+          {
             path: 'products/:productId/edit',
             element: lazyView(() =>
               import('../pages/admin/ProductEditorPage').then((m) => m.ProductEditorPage),

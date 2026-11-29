@@ -13,6 +13,7 @@ import {
   Star,
   Storefront,
   Tag,
+  UploadSimple,
   Users,
   Warehouse,
   X,
@@ -47,7 +48,8 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Catalog',
     items: [
-      { to: '/admin/products', label: 'Products', icon: Package },
+      { to: '/admin/products', label: 'Products', icon: Package, end: true },
+      { to: '/admin/products/batch', label: 'Batch Import', icon: UploadSimple },
       { to: '/admin/inventory', label: 'Inventory', icon: Warehouse, badgeKey: 'inventory' as const },
       { to: '/admin/categories', label: 'Categories', icon: Tag },
       { to: '/admin/reviews', label: 'Reviews', icon: Star, badgeKey: 'reviews' as const },

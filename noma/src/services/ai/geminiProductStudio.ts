@@ -28,10 +28,72 @@ function fileToBase64(file: File | Blob): Promise<{ base64: string; mimeType: st
   })
 }
 
+function normalizeLookup(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function resolveMatchedSubCategory(
+  rawSub: string | undefined,
+  categoryObj: Category | undefined,
+  productName?: string,
+): string {
+  const subs = categoryObj?.subcategories || []
+  if (subs.length === 0) return ''
+
+  const cleanRaw = (rawSub || '').trim()
+  if (cleanRaw) {
+    const rawNorm = normalizeLookup(cleanRaw)
+    // 1. Exact id or exact label match
+    const exact = subs.find(
+      (s) =>
+        s.id.toLowerCase() === cleanRaw.toLowerCase() ||
+        s.label.toLowerCase() === cleanRaw.toLowerCase() ||
+        normalizeLookup(s.label) === rawNorm,
+    )
+    if (exact) return exact.label
+
+    // 2. Partial / singular-plural match against subcategory labels
+    const rawSingular = rawNorm.endsWith('s') && rawNorm.length > 3 ? rawNorm.slice(0, -1) : rawNorm
+    const fuzzy = subs.find((s) => {
+      const labelNorm = normalizeLookup(s.label)
+      const labelSingular =
+        labelNorm.endsWith('s') && labelNorm.length > 3 ? labelNorm.slice(0, -1) : labelNorm
+      return (
+        labelNorm.includes(rawNorm) ||
+        rawNorm.includes(labelNorm) ||
+        labelSingular === rawSingular ||
+        labelNorm.includes(rawSingular)
+      )
+    })
+    if (fuzzy) return fuzzy.label
+  }
+
+  // 3. Fallback: check if the generated product name explicitly mentions a subcategory
+  if (productName) {
+    const nameNorm = normalizeLookup(productName)
+    const fromName = subs.find((s) => {
+      const labelNorm = normalizeLookup(s.label)
+      const singular =
+        labelNorm.endsWith('s') && labelNorm.length > 3 ? labelNorm.slice(0, -1) : labelNorm
+      return (
+        (labelNorm.length >= 3 && nameNorm.includes(labelNorm)) ||
+        (singular.length >= 3 && nameNorm.includes(singular))
+      )
+    })
+    if (fromName) return fromName.label
+  }
+
+  return ''
+}
+
 /**
  * Scans the uploaded product photo with Gemini 3.5 Flash (via noma-r2-api 4-key smart shuffle)
- * and generates clean, commercial product title, brand, category, description, key features,
- * and box contents — without altering or cropping the photo.
+ * and generates clean, commercial product title, brand, category, exact subcategory, description,
+ * key features, and box contents — without altering or cropping the photo.
  */
 export async function runGeminiProductStudio({
   file,
@@ -48,8 +110,12 @@ export async function runGeminiProductStudio({
 }): Promise<GeminiProductStudioResult> {
   const categoryListText = categories
     .map((c) => {
-      const subs = (c.subcategories || []).map((s) => s.id).join(', ')
-      return `${c.id} (${c.label}${subs ? ` -> subcategories: ${subs}` : ''})`
+      const uniqueSubLabels = Array.from(
+        new Set((c.subcategories || []).map((s) => s.label.trim()).filter(Boolean)),
+      )
+      return `${c.id} ("${c.label}"${
+        uniqueSubLabels.length > 0 ? ` -> subcategories: [${uniqueSubLabels.join(', ')}]` : ''
+      })`
     })
     .join('; ')
 
@@ -61,7 +127,14 @@ export async function runGeminiProductStudio({
   const promptText = `You are Noma Marketplace's senior product merchandiser in Nigeria.
 Look carefully at this product photo${adminNotes ? ` and the admin's notes: "${adminNotes}"` : ''}.
 Write clean, commercial, ready-to-publish product details for our Nigerian retail & wholesale store.
-Available store categories: ${categoryListText || 'clothing, kitchen, electronics, appliances, phones, general'}.
+Available store categories and their exact subcategories:
+${categoryListText || 'clothing, kitchen, electronics, appliances, phones, general'}.
+
+IMPORTANT RULES:
+- Pick the single best matching "category" id from the list above.
+- You MUST also pick the single best matching "subCategory" using the EXACT subcategory name from that category's subcategories list (if that category has subcategories). Only return "" if the category has no subcategories at all.
+- If no clear brand logo or name is visible, set "brand" to "Noma Select".
+- Choose an appropriate merchandising "badge" based on the product type (e.g. "New Arrival", "Best Seller", "Retail & Bulk", "Popular Pick", "Everyday Essential").
 
 Return ONLY a valid JSON object (no markdown fences) with these exact fields:
 {
@@ -69,7 +142,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact fields:
   "name": "Clean, commercial product title",
   "brand": "Detected brand or 'Noma Select'",
   "category": "Exact category id from the available store categories",
-  "subCategory": "Matching subcategory id if applicable, or empty string",
+  "subCategory": "Exact subcategory label from the chosen category's subcategories list",
   "description": "Detailed, engaging 2-paragraph product write-up covering materials, build quality, everyday use in Nigeria, and retail or wholesale bulk availability.",
   "keyFeatures": ["Feature 1", "Feature 2", "Feature 3", "Feature 4", "Feature 5"],
   "whatsInTheBox": ["1 x Main Product", "Protective Packaging"],
@@ -115,14 +188,24 @@ Return ONLY a valid JSON object (no markdown fences) with these exact fields:
 
   const parsedCopy = payload.copy || {}
   const defaultCat = categories[0]?.id || 'general'
-  const matchedCat =
-    categories.find((c) => c.id === parsedCopy.category)?.id || defaultCat
+  const matchedCatObj =
+    categories.find(
+      (c) =>
+        c.id.toLowerCase() === String(parsedCopy.category || '').toLowerCase() ||
+        c.label.toLowerCase() === String(parsedCopy.category || '').toLowerCase(),
+    ) || categories[0]
+  const matchedCat = matchedCatObj?.id || defaultCat
+  const matchedSub = resolveMatchedSubCategory(
+    parsedCopy.subCategory,
+    matchedCatObj,
+    parsedCopy.name,
+  )
 
   return {
     name: parsedCopy.name || '',
     brand: parsedCopy.brand || 'Noma Select',
     category: matchedCat,
-    subCategory: parsedCopy.subCategory || '',
+    subCategory: matchedSub,
     description: parsedCopy.description || '',
     keyFeatures: Array.isArray(parsedCopy.keyFeatures) ? parsedCopy.keyFeatures : [],
     whatsInTheBox: Array.isArray(parsedCopy.whatsInTheBox) ? parsedCopy.whatsInTheBox : [],
