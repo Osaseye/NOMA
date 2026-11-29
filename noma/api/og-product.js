@@ -1,8 +1,31 @@
+import sharp from 'sharp'
+
 const DEFAULT_SITE_URL = 'https://noma-africa.vercel.app'
 const DEFAULT_OG_IMAGE =
   'https://pub-104edba51a2647c881c1c4db7f453fa7.r2.dev/email/og-noma-share.jpg'
 const FIRESTORE_BASE =
   'https://firestore.googleapis.com/v1/projects/nokenko-1ab8b/databases/noma/documents'
+const MAX_WHATSAPP_OG_BYTES = 260 * 1024 // Stay safely below WhatsApp's 300 KB limit
+
+async function optimizeForWhatsAppOg(inputBuffer) {
+  let out = await sharp(inputBuffer)
+    .rotate()
+    .flatten({ background: '#ffffff' })
+    .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 78, progressive: true, mozjpeg: true })
+    .toBuffer()
+
+  if (out.length > MAX_WHATSAPP_OG_BYTES) {
+    out = await sharp(inputBuffer)
+      .rotate()
+      .flatten({ background: '#ffffff' })
+      .resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 62, progressive: true, mozjpeg: true })
+      .toBuffer()
+  }
+
+  return out
+}
 
 function getRequestOrigin(req) {
   const rawHost = req.headers?.['x-forwarded-host'] || req.headers?.host || ''
@@ -84,55 +107,14 @@ function toAbsoluteHttpUrl(url, siteUrl = DEFAULT_SITE_URL) {
   return `${siteUrl}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
-async function isImageReachable(url, timeoutMs = 2500) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    const res = await fetch(url, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: controller.signal,
-    })
-    if (res.ok) {
-      const ct = (res.headers.get('content-type') || '').toLowerCase()
-      return {
-        ok: !ct || ct.startsWith('image/'),
-        contentType: ct.startsWith('image/') ? ct.split(';')[0] : '',
-      }
-    }
-    // Some origins disallow HEAD (405); treat as reachable rather than dropping valid images
-    if (res.status === 405) {
-      return { ok: true, contentType: '' }
-    }
-    return { ok: false, contentType: '' }
-  } catch {
-    return { ok: false, contentType: '' }
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
 async function resolveOgImage(fields, productSlugOrId, siteUrl) {
   const candidates = readFsCandidateImages(fields)
-  for (const raw of candidates) {
-    const parsedData = parseDataImageUri(raw)
-    if (parsedData) {
-      return {
-        url: `${siteUrl}/api/og-product?slug=${encodeURIComponent(productSlugOrId)}&image=1`,
-        contentType: parsedData.mimeType,
-      }
-    }
-
-    const absUrl = toAbsoluteHttpUrl(raw, siteUrl)
-    if (!absUrl) continue
-
-    if (absUrl.startsWith(`${siteUrl}/`)) {
-      return { url: absUrl, contentType: '' }
-    }
-
-    const check = await isImageReachable(absUrl)
-    if (check.ok) {
-      return { url: absUrl, contentType: check.contentType }
+  if (candidates.length > 0) {
+    // Always route product previews through our edge-cached Sharp JPEG optimizer (< 260 KB)
+    // so WhatsApp (300 KB hard limit), iMessage, Snapchat, X, and Facebook all render crisp previews.
+    return {
+      url: `${siteUrl}/api/og-product?slug=${encodeURIComponent(productSlugOrId)}&image=1`,
+      contentType: 'image/jpeg',
     }
   }
 
@@ -246,28 +228,45 @@ export default async function handler(req, res) {
   const found = await fetchProductBySlugOrId(slug)
   const fields = found?.fields || null
 
-  // Binary image proxy mode for legacy base64 data-URI product images
+  // Edge-cached WhatsApp-safe (< 260 KB) JPEG optimizer for ALL product images (R2 PNGs + legacy base64)
   if (isImageRequest) {
     if (fields) {
       const candidates = readFsCandidateImages(fields)
       for (const raw of candidates) {
-        const parsed = parseDataImageUri(raw)
-        if (parsed) {
-          const buffer = Buffer.from(parsed.base64, 'base64')
-          res.setHeader('Content-Type', parsed.mimeType)
-          res.setHeader('Content-Length', String(buffer.length))
-          res.setHeader(
-            'Cache-Control',
-            'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
-          )
-          res.status(200).send(buffer)
-          return
-        }
-        const absUrl = toAbsoluteHttpUrl(raw, siteUrl)
-        if (absUrl) {
-          res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
-          res.redirect(302, absUrl)
-          return
+        try {
+          let rawBuffer = null
+          const parsed = parseDataImageUri(raw)
+          if (parsed) {
+            rawBuffer = Buffer.from(parsed.base64, 'base64')
+          } else {
+            const absUrl = toAbsoluteHttpUrl(raw, siteUrl)
+            if (absUrl) {
+              const controller = new AbortController()
+              const timer = setTimeout(() => controller.abort(), 6000)
+              try {
+                const imgRes = await fetch(absUrl, { redirect: 'follow', signal: controller.signal })
+                if (imgRes.ok) {
+                  rawBuffer = Buffer.from(await imgRes.arrayBuffer())
+                }
+              } finally {
+                clearTimeout(timer)
+              }
+            }
+          }
+
+          if (rawBuffer && rawBuffer.length > 0) {
+            const optimized = await optimizeForWhatsAppOg(rawBuffer)
+            res.setHeader('Content-Type', 'image/jpeg')
+            res.setHeader('Content-Length', String(optimized.length))
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000',
+            )
+            res.status(200).send(optimized)
+            return
+          }
+        } catch {
+          // Try next candidate image
         }
       }
     }
@@ -339,11 +338,9 @@ export default async function handler(req, res) {
   <meta property="og:description" content="${escapeHtml(cleanDesc)}" />
   <meta property="og:image" content="${escapeHtml(productImage)}" />
   <meta property="og:image:secure_url" content="${escapeHtml(productImage)}" />
-  ${
-    productImageType
-      ? `<meta property="og:image:type" content="${escapeHtml(productImageType)}" />`
-      : ''
-  }
+  <meta property="og:image:type" content="${escapeHtml(productImageType || 'image/jpeg')}" />
+  <meta property="og:image:width" content="800" />
+  <meta property="og:image:height" content="800" />
   <meta property="og:image:alt" content="${escapeHtml(name || 'Shop Noma')}" />
   <meta property="og:locale" content="en_NG" />
   ${
