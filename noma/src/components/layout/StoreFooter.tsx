@@ -94,6 +94,11 @@ export const StoreFooter: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/returns" className="hover:text-slate-950">
+                  Returns &amp; Refunds
+                </Link>
+              </li>
+              <li>
                 <Link to="/sell" className="font-semibold text-[#1049EB] hover:underline">
                   Sell on Noma
                 </Link>

@@ -169,3 +169,30 @@ export type VendorApplication = {
   reviewedAt?: string
   notes?: string
 }
+
+export type RefundResolution = 'size_exchange' | 'bank_refund' | 'replacement'
+export type RefundStatus = 'pending' | 'approved' | 'refunded' | 'declined'
+
+export type RefundRequest = {
+  id: string
+  orderId: string
+  customerName: string
+  customerEmail: string
+  customerPhone: string
+  itemSummary: string
+  orderTotal: number
+  resolution: RefundResolution
+  reason: string
+  details?: string
+  requestedSize?: string
+  proofImages?: string[]
+  bankName?: string
+  accountNumber?: string
+  accountName?: string
+  freePickupEligible: boolean
+  status: RefundStatus
+  refundReference?: string
+  adminNote?: string
+  createdAt: string
+  updatedAt?: string
+}

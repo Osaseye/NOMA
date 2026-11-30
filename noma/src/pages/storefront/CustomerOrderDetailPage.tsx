@@ -957,6 +957,26 @@ export function CustomerOrderDetailPage() {
               </div>
             </div>
 
+            {/* Return, Exchange or Refund Card (Shown for delivered orders) */}
+            {isDelivered ? (
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Need a size exchange or refund?
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  Eligible within 7 days of delivery (48h for damaged or wrong items with free
+                  pickup).
+                </p>
+                <Link
+                  to={`/returns?orderId=${encodeURIComponent(order.id)}`}
+                  className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-900 transition-colors hover:border-slate-950"
+                >
+                  <span>Request Return, Exchange, or Refund</span>
+                  <ArrowUpRight size={14} weight="bold" />
+                </Link>
+              </div>
+            ) : null}
+
             {/* Need Help? Card */}
             <div className="rounded-2xl bg-[#F4F4F5] p-5 sm:p-6">
               <h3 className="text-sm font-bold text-slate-900">Need help with this order?</h3>

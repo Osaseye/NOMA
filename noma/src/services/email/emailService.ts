@@ -1,6 +1,7 @@
 import type { Order, OrderStatus } from '../../types/commerce'
 import {
   adminNewOrderEmail,
+  adminNewRefundAlertEmail,
   adminNewVendorApplicationEmail,
   adminSupportAlertEmail,
   customerWelcomeEmail,
@@ -9,6 +10,8 @@ import {
   orderConfirmedEmail,
   orderDeliveredEmail,
   orderDispatchedEmail,
+  refundRequestReceivedEmail,
+  refundStatusUpdateEmail,
   storeUpdateEmail,
   vendorApplicationApprovedEmail,
   vendorApplicationReceivedEmail,
@@ -298,6 +301,91 @@ export const emailService = {
     })
     return postEmail({
       to: application.email.trim(),
+      ...rendered,
+      replyTo: options?.adminEmail,
+    })
+  },
+
+  sendRefundRequestSubmittedEmails: async (
+    payload: {
+      customerName: string
+      customerEmail: string
+      customerPhone: string
+      orderId: string
+      resolutionLabel: string
+      reason: string
+      amount: number
+      freePickupEligible: boolean
+    },
+    options?: { adminEmail?: string; whatsappUrl?: string },
+  ) => {
+    const storefrontUrl = resolveStorefrontUrl()
+    const tasks: Promise<boolean>[] = []
+
+    if (payload.customerEmail && payload.customerEmail.includes('@')) {
+      const customerMail = refundRequestReceivedEmail({
+        customerName: payload.customerName,
+        orderId: payload.orderId,
+        resolutionLabel: payload.resolutionLabel,
+        reason: payload.reason,
+        freePickupEligible: payload.freePickupEligible,
+        storefrontUrl,
+        whatsappUrl: options?.whatsappUrl,
+      })
+      tasks.push(
+        postEmail({
+          to: payload.customerEmail.trim(),
+          ...customerMail,
+          replyTo: options?.adminEmail,
+        }),
+      )
+    }
+
+    const targetAdminEmail = options?.adminEmail || 'support@shopnoma.com.ng'
+    if (targetAdminEmail.includes('@')) {
+      const adminMail = adminNewRefundAlertEmail({
+        orderId: payload.orderId,
+        customerName: payload.customerName,
+        customerPhone: payload.customerPhone,
+        customerEmail: payload.customerEmail,
+        resolutionLabel: payload.resolutionLabel,
+        reason: payload.reason,
+        amount: payload.amount,
+        storefrontUrl,
+      })
+      tasks.push(
+        postEmail({
+          to: targetAdminEmail.trim(),
+          ...adminMail,
+          replyTo: payload.customerEmail || undefined,
+        }),
+      )
+    }
+
+    await Promise.allSettled(tasks)
+  },
+
+  sendRefundStatusEmail: async (
+    payload: {
+      customerName: string
+      customerEmail: string
+      orderId: string
+      status: 'approved' | 'refunded' | 'declined'
+      resolutionLabel: string
+      amount?: number
+      refundReference?: string
+      adminNote?: string
+    },
+    options?: { adminEmail?: string; whatsappUrl?: string },
+  ): Promise<boolean> => {
+    if (!payload.customerEmail || !payload.customerEmail.includes('@')) return false
+    const rendered = refundStatusUpdateEmail({
+      ...payload,
+      storefrontUrl: resolveStorefrontUrl(),
+      whatsappUrl: options?.whatsappUrl,
+    })
+    return postEmail({
+      to: payload.customerEmail.trim(),
       ...rendered,
       replyTo: options?.adminEmail,
     })

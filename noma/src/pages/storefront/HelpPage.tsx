@@ -240,6 +240,13 @@ export const HelpPage: React.FC = () => {
                   <Package size={15} className="text-[#1049EB]" />
                   <span>Track an Order</span>
                 </Link>
+                <Link
+                  to="/returns"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-slate-800 transition-colors hover:border-slate-950"
+                >
+                  <ArrowRight size={15} className="text-[#1049EB]" />
+                  <span>Returns &amp; Refunds</span>
+                </Link>
                 <a
                   href={whatsappHelpHref}
                   target="_blank"

@@ -1373,3 +1373,210 @@ export function adminNewVendorApplicationEmail(
     text,
   }
 }
+
+export interface RefundRequestReceivedEmailData {
+  customerName: string
+  orderId: string
+  resolutionLabel: string
+  reason: string
+  freePickupEligible: boolean
+  storefrontUrl?: string
+  whatsappUrl?: string
+}
+
+/**
+ * 16. `refund_request_received` — Auto-sent when a shopper submits a return, exchange, or refund request.
+ */
+export function refundRequestReceivedEmail(data: RefundRequestReceivedEmailData): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const waUrl = data.whatsappUrl || DEFAULT_WHATSAPP_URL
+  const firstName = firstNameOf(data.customerName)
+  const orderUrl = `${baseUrl}/orders/${encodeURIComponent(data.orderId)}`
+
+  const bodyHtml = [
+    paragraph(`Hi ${escapeHtml(firstName)},`),
+    paragraph(
+      `We have received your <strong style="color:#0B1220;">${escapeHtml(data.resolutionLabel)}</strong> request for order <strong style="color:#0B1220;">${escapeHtml(data.orderId)}</strong>.`,
+    ),
+    renderTwoColDetails(
+      {
+        label: 'Request Type',
+        value: data.resolutionLabel,
+        sub: data.reason,
+      },
+      {
+        label: 'Pickup Policy',
+        value: data.freePickupEligible ? 'Free Pickup Eligible' : 'Standard Pickup / Drop-off',
+        sub: 'Reviewed within 24 hours',
+      },
+    ),
+    leadInLine(
+      'What happens next:',
+      `Our support team is reviewing your request and will confirm pickup or exchange details via email and WhatsApp within 24 hours.`,
+      0,
+    ),
+    primaryCta(`View Order ${data.orderId}`, orderUrl),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: `We received your ${data.resolutionLabel} request for order ${data.orderId}.`,
+    eyebrow: `Returns & Refunds · ${data.orderId}`,
+    heading: `Your request has been received.`,
+    bodyHtml,
+    whatsappUrl: waUrl,
+  })
+
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    `We received your ${data.resolutionLabel} request for order ${data.orderId} (${data.reason}).`,
+    `Our team will review and reach out via email and WhatsApp within 24 hours.`,
+    `Order page: ${orderUrl}`,
+    '',
+    'Warm regards,',
+    'The Noma Team',
+  ].join('\n')
+
+  return {
+    subject: `Return / Refund Request Received — Order ${data.orderId}`,
+    html,
+    text,
+  }
+}
+
+export interface RefundStatusUpdateEmailData {
+  customerName: string
+  orderId: string
+  status: 'approved' | 'refunded' | 'declined'
+  resolutionLabel: string
+  amount?: number
+  refundReference?: string
+  adminNote?: string
+  storefrontUrl?: string
+  whatsappUrl?: string
+}
+
+/**
+ * 17. `refund_status_update` — Sent when Admin approves, marks refund paid, or declines a request.
+ */
+export function refundStatusUpdateEmail(data: RefundStatusUpdateEmailData): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const waUrl = data.whatsappUrl || DEFAULT_WHATSAPP_URL
+  const firstName = firstNameOf(data.customerName)
+  const orderUrl = `${baseUrl}/orders/${encodeURIComponent(data.orderId)}`
+
+  const heading =
+    data.status === 'refunded'
+      ? `Your refund for ${data.orderId} has been sent.`
+      : data.status === 'approved'
+        ? `Your ${data.resolutionLabel.toLowerCase()} is approved.`
+        : `Update on your request for ${data.orderId}`
+
+  const intro =
+    data.status === 'refunded'
+      ? `We have completed your bank refund${data.amount ? ` of <strong style="color:#0B1220;">${escapeHtml(formatNairaEmail(data.amount))}</strong>` : ''} for order <strong style="color:#0B1220;">${escapeHtml(data.orderId)}</strong>.${data.refundReference ? ` Transfer Ref: <strong style="color:#0B1220;">${escapeHtml(data.refundReference)}</strong>.` : ''}`
+      : data.status === 'approved'
+        ? `Good news — your <strong style="color:#0B1220;">${escapeHtml(data.resolutionLabel)}</strong> request for order <strong style="color:#0B1220;">${escapeHtml(data.orderId)}</strong> has been approved. Our team will coordinate pickup or exchange with you on WhatsApp shortly.`
+        : `We carefully reviewed your request for order <strong style="color:#0B1220;">${escapeHtml(data.orderId)}</strong>, and we are unable to approve it under our return policy.`
+
+  const bodyHtml = [
+    paragraph(`Hi ${escapeHtml(firstName)},`),
+    paragraph(intro),
+    data.adminNote ? leadInLine('Note from Shop Noma:', escapeHtml(data.adminNote), 0) : '',
+    primaryCta('Chat with Support on WhatsApp', waUrl),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: heading,
+    eyebrow: `Returns & Refunds · ${data.orderId}`,
+    heading,
+    bodyHtml,
+    whatsappUrl: waUrl,
+  })
+
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    heading,
+    data.refundReference ? `Transfer Reference: ${data.refundReference}` : '',
+    data.adminNote ? `Note: ${data.adminNote}` : '',
+    `Order page: ${orderUrl}`,
+    `WhatsApp Support: ${waUrl}`,
+    '',
+    'Warm regards,',
+    'The Noma Team',
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+  return {
+    subject:
+      data.status === 'refunded'
+        ? `Refund Sent — Order ${data.orderId} | Shop Noma`
+        : data.status === 'approved'
+          ? `Approved: ${data.resolutionLabel} for Order ${data.orderId}`
+          : `Update on Return Request — Order ${data.orderId}`,
+    html,
+    text,
+  }
+}
+
+export interface AdminNewRefundAlertEmailData {
+  orderId: string
+  customerName: string
+  customerPhone: string
+  customerEmail: string
+  resolutionLabel: string
+  reason: string
+  amount: number
+  storefrontUrl?: string
+}
+
+/**
+ * 18. `admin_new_refund_alert` — Instant alert to Admin when a shopper submits a return/refund request.
+ */
+export function adminNewRefundAlertEmail(data: AdminNewRefundAlertEmailData): RenderedEmail {
+  const baseUrl = (data.storefrontUrl || DEFAULT_STOREFRONT_URL).replace(/\/$/, '')
+  const adminUrl = `${baseUrl}/admin/refunds`
+
+  const bodyHtml = [
+    paragraph(
+      `A new <strong style="color:#0B1220;">${escapeHtml(data.resolutionLabel)}</strong> request was submitted for order <strong style="color:#0B1220;">${escapeHtml(data.orderId)}</strong>.`,
+    ),
+    renderTwoColDetails(
+      {
+        label: 'Customer',
+        value: data.customerName,
+        sub: `${data.customerPhone}${data.customerEmail ? ` · ${data.customerEmail}` : ''}`,
+      },
+      {
+        label: 'Order Value & Reason',
+        value: formatNairaEmail(data.amount),
+        sub: data.reason,
+      },
+    ),
+    primaryCta('Review in Admin Refunds', adminUrl),
+  ].join('')
+
+  const html = renderNomaEmailLayout({
+    preheader: `New ${data.resolutionLabel} request for ${data.orderId} (${data.customerName}).`,
+    eyebrow: 'Admin Alert · Returns & Refunds',
+    heading: `New ${data.resolutionLabel} request`,
+    bodyHtml,
+    signOff: '— Noma Operations',
+    footerLine2: 'Internal admin notification from Shop Noma.',
+  })
+
+  const text = [
+    `New ${data.resolutionLabel} Request — Order ${data.orderId}`,
+    `Customer: ${data.customerName} (${data.customerPhone})`,
+    `Reason: ${data.reason} | Order Value: ${formatNairaEmail(data.amount)}`,
+    `Review in Admin: ${adminUrl}`,
+  ].join('\n')
+
+  return {
+    subject: `Return/Refund Request: ${data.orderId} (${data.resolutionLabel})`,
+    html,
+    text,
+  }
+}

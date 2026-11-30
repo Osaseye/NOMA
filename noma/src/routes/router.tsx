@@ -174,9 +174,8 @@ export const router = createBrowserRouter([
       },
       {
         path: '/returns',
-        element: lazyView(
-          () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
-          { type: 'returns' },
+        element: lazyView(() =>
+          import('../pages/storefront/ReturnsRefundsPage').then((m) => m.ReturnsRefundsPage),
         ),
       },
       {
@@ -248,6 +247,12 @@ export const router = createBrowserRouter([
             path: 'orders/:orderId',
             element: lazyView(() =>
               import('../pages/admin/OrderDetailPage').then((m) => m.OrderDetailPage),
+            ),
+          },
+          {
+            path: 'refunds',
+            element: lazyView(() =>
+              import('../pages/admin/RefundsPage').then((m) => m.RefundsPage),
             ),
           },
           {

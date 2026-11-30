@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  ArrowCounterClockwise,
   Buildings,
   ChartBar,
   ChartLineUp,
@@ -21,11 +22,13 @@ import {
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { authService } from '../../services/firebase/authService'
+import { refundService } from '../../services/firebase/refundService'
 import { vendorApplicationService } from '../../services/firebase/vendorApplicationService'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { useAdminStore } from '../../store/adminStore'
 import { useFeedbackStore } from '../../store/feedbackStore'
 import { useProductStore } from '../../store/productStore'
+import { useRefundStore } from '../../store/refundStore'
 import { useVendorApplicationStore } from '../../store/vendorApplicationStore'
 
 type NavItem = {
@@ -33,7 +36,7 @@ type NavItem = {
   label: string
   icon: PhosphorIcon
   end?: boolean
-  badgeKey?: 'orders' | 'inventory' | 'reviews' | 'feedback' | 'vendors'
+  badgeKey?: 'orders' | 'refunds' | 'inventory' | 'reviews' | 'feedback' | 'vendors'
 }
 
 const navGroups: Array<{ title: string; items: NavItem[] }> = [
@@ -42,6 +45,12 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { to: '/admin', label: 'Dashboard', icon: SquaresFour, end: true },
       { to: '/admin/orders', label: 'Orders', icon: ShoppingBag, badgeKey: 'orders' as const },
+      {
+        to: '/admin/refunds',
+        label: 'Returns & Refunds',
+        icon: ArrowCounterClockwise,
+        badgeKey: 'refunds' as const,
+      },
       { to: '/admin/settings', label: 'Settings', icon: Gear },
     ],
   },
@@ -87,23 +96,33 @@ export function AdminSidebar({
   const feedbackItems = useFeedbackStore((state) => state.items)
   const vendorApplications = useVendorApplicationStore((state) => state.applications)
   const setVendorApplications = useVendorApplicationStore((state) => state.setApplications)
+  const refunds = useRefundStore((state) => state.refunds)
+  const setRefunds = useRefundStore((state) => state.setRefunds)
   const navigate = useNavigate()
 
   useEffect(() => {
-    const unsub = vendorApplicationService.subscribeApplications(setVendorApplications)
-    return () => unsub()
-  }, [setVendorApplications])
+    const unsubVendors = vendorApplicationService.subscribeApplications(setVendorApplications)
+    const unsubRefunds = refundService.subscribeRefunds(setRefunds)
+    return () => {
+      unsubVendors()
+      unsubRefunds()
+    }
+  }, [setVendorApplications, setRefunds])
 
   const pendingOrdersCount = orders.filter(
     (o) => o.status === 'placed' || o.status === 'processing'
   ).length
+  const pendingRefundsCount = refunds.filter((r) => r.status === 'pending').length
   const lowOrOutStockCount = products.filter((p) => (p.stockQty ?? 0) <= 5).length
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length
   const openFeedbackCount = feedbackItems.filter((f) => f.status === 'new').length
   const pendingVendorsCount = vendorApplications.filter((a) => a.status === 'pending').length
 
-  const getBadgeCount = (key?: 'orders' | 'inventory' | 'reviews' | 'feedback' | 'vendors') => {
+  const getBadgeCount = (
+    key?: 'orders' | 'refunds' | 'inventory' | 'reviews' | 'feedback' | 'vendors',
+  ) => {
     if (key === 'orders') return pendingOrdersCount
+    if (key === 'refunds') return pendingRefundsCount
     if (key === 'inventory') return lowOrOutStockCount
     if (key === 'reviews') return pendingReviewsCount
     if (key === 'feedback') return openFeedbackCount

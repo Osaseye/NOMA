@@ -53,6 +53,14 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Customer return, exchange & refund requests: public create, admin review/update/delete
+    match /refundRequests/{refundId} {
+      allow create: if request.resource.data.orderId is string &&
+        request.resource.data.customerName is string &&
+        request.resource.data.reason is string;
+      allow read, update, delete: if isAdmin();
+    }
+
     // Product reviews: public sees approved reviews only; rating must be 1..5 on create
     match /reviews/{reviewId} {
       allow read: if resource.data.status == 'approved' || isAdmin();
