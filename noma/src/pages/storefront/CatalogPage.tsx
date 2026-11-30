@@ -200,12 +200,18 @@ export function CatalogPage() {
 
     return products.filter((p) => {
       if (categoryId && categoryId !== 'all') {
+        const prodCat = String(p.category || '').toLowerCase()
+        const reqCat = categoryId.toLowerCase()
         const matchesCat =
-          p.category === categoryId ||
-          (categoryId === 'kitchen' && p.category === 'cooking') ||
-          (categoryId === 'cooking' && p.category === 'kitchen') ||
-          (categoryId === 'home-essentials' && p.category === 'general') ||
-          (categoryId === 'outdoor' && p.category === 'bicycles')
+          prodCat === reqCat ||
+          (reqCat === 'clothing' &&
+            (prodCat === 'clothing-fashion' || prodCat === 'shoes-footwear')) ||
+          (reqCat === 'shoes' && prodCat === 'shoes-footwear') ||
+          (reqCat === 'kitchen' &&
+            (prodCat === 'cooking' || prodCat === 'home-appliances')) ||
+          (reqCat === 'cooking' && prodCat === 'kitchen') ||
+          (reqCat === 'home-essentials' && prodCat === 'general') ||
+          (reqCat === 'outdoor' && prodCat === 'bicycles')
         if (!matchesCat) return false
       }
 

@@ -15,6 +15,7 @@ import { brand } from '../../constants/brand'
 import { emailService } from '../../services/email/emailService'
 import { useAdminStore } from '../../store/adminStore'
 import { useFeedbackStore } from '../../store/feedbackStore'
+import { useProductStore } from '../../store/productStore'
 
 export type StaticPageType =
   | 'about'
@@ -127,6 +128,16 @@ const LEGAL_SECTIONS = [
 export function StaticInfoPage({ type }: { type: StaticPageType }) {
   const navigate = useNavigate()
   const { settings } = useAdminStore()
+  const categories = useProductStore((state) => state.categories)
+
+  // Dynamically resolve real Firestore category routes so About page links never 404 or show empty pages
+  const resolveCategoryHref = (keywords: string[], fallbackSlug: string) => {
+    const match = categories.find((c) => {
+      const hay = `${c.id} ${c.label}`.toLowerCase()
+      return keywords.some((kw) => hay.includes(kw))
+    })
+    return match ? `/category/${match.id}` : `/category/${fallbackSlug}`
+  }
 
   const [faqQuery, setFaqQuery] = useState('')
   const [faqCategory, setFaqCategory] = useState<'all' | 'delivery' | 'wholesale' | 'payment' | 'returns'>('all')
@@ -206,64 +217,109 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
   }
 
   /* ============================================================================
-   * VIEW 1: ABOUT NOMA (Editorial Magazine Story — Zero Basic Boxy Cards)
+   * VIEW 1: ABOUT NOMA (Redesigned Editorial Story with Cohesive Illustrations)
    * ========================================================================== */
   if (normalizedView === 'about') {
+    const footwearHref = resolveCategoryHref(['shoe', 'footwear', 'heel', 'loafer'], 'shoes-footwear')
+    const fashionHref = resolveCategoryHref(['bag', 'fashion', 'clothing', 'apparel'], 'clothing-fashion')
+    const appliancesHref = resolveCategoryHref(['appliance', 'kitchen', 'cookware', 'home'], 'home-appliances')
+
+    const specializationPillars = [
+      {
+        title: "Women's Heels, Men's Loafers & Footwear",
+        desc: 'Strappy block heels, pointed-toe pumps, leather penny loafers, brogues, and everyday footwear — available in single pairs or wholesale bulk.',
+        image: '/images/hero-womens-heels.jpg',
+        href: footwearHref,
+      },
+      {
+        title: 'Bags, Travel & Contemporary Fashion',
+        desc: 'Structured handbags, travel backpacks, vanity cases, and curated everyday dresses & apparel selected for lasting quality.',
+        image: '/images/hero-bags-fashion.jpg',
+        href: fashionHref,
+      },
+      {
+        title: 'Kitchen & Everyday Home Appliances',
+        desc: 'Digital air fryers, electric stand mixers, non-stick cookware, blenders, and practical home essentials built for daily Nigerian living.',
+        image: '/images/hero-home-appliances.jpg',
+        href: appliancesHref,
+      },
+    ]
+
     return (
       <div className="min-h-screen bg-white pb-24 pt-4 text-slate-900">
-        <div className="mx-auto w-full max-w-[1600px] px-3 sm:px-5 lg:px-6">
+        <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
           {/* Breadcrumb */}
-          <nav className="mb-4 flex items-center gap-1.5 text-xs text-slate-500">
+          <nav className="mb-6 flex items-center gap-1.5 text-xs text-slate-500">
             <Link to="/" className="hover:text-slate-900">
               Home
             </Link>
             <CaretRight size={11} />
-            <span className="font-medium text-slate-900">About Noma</span>
+            <span className="font-medium text-slate-900">About Shop Noma</span>
           </nav>
 
-          {/* Full-Bleed Editorial Masthead */}
-          <div className="relative h-[380px] w-full overflow-hidden rounded-2xl bg-slate-950 sm:h-[460px] lg:h-[520px]">
-            <img
-              src="/images/cat-clothing.png"
-              alt="About Noma Marketplace"
-              className="h-full w-full object-cover object-center opacity-75"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
-
-            <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-12 lg:p-16">
-              <div className="max-w-3xl">
-                <span className="text-xs font-semibold uppercase tracking-widest text-[#FEB719]">
-                  Our Story &bull; {brand.legalEntity}
-                </span>
-                <h1 className="mt-3 text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-[3.5rem]">
-                  Built for how Nigeria shops — from single pairs to wholesale bales &amp; modern home essentials.
-                </h1>
-              </div>
+          {/* Redesigned Clean Editorial Hero + Custom Illustration */}
+          <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-[#F8FAFC]">
+            <div className="px-6 pt-10 text-center sm:px-12 sm:pt-14">
+              <span className="inline-flex items-center rounded-full bg-[#1049EB]/8 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#1049EB]">
+                Our Story &bull; {brand.legalEntity}
+              </span>
+              <h1 className="mx-auto mt-4 max-w-4xl text-3xl font-extrabold leading-[1.12] tracking-tight text-slate-950 sm:text-5xl">
+                Built for how Nigeria shops — and how independent brands grow.
+              </h1>
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                From single pairs of heels and leather loafers to everyday kitchen appliances and
+                bespoke online storefronts for Nigerian brands, Shop Noma makes buying and selling
+                transparent, verifiable, and nationwide.
+              </p>
             </div>
-          </div>
 
-          {/* Open Editorial Manifesto & Metrics Strip (No Card Containers) */}
-          <div className="grid grid-cols-1 gap-10 border-b border-slate-200 py-14 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <h2 className="text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl">
-                One trusted marketplace for your wardrobe, your kitchen, and your business.
+            <div className="mx-auto mt-6 max-w-5xl px-4 pb-6 sm:px-8 sm:pb-10">
+              <img
+                src="/images/about-noma-story.jpg"
+                alt="Shop Noma editorial story — curated footwear, independent brand storefronts, and nationwide Nigerian delivery"
+                className="w-full rounded-2xl border border-slate-200/60 bg-white object-cover shadow-xs"
+              />
+            </div>
+          </section>
+
+          {/* Editorial Manifesto + Custom Trust Illustration */}
+          <div className="grid grid-cols-1 items-center gap-10 border-b border-slate-200 py-14 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-7">
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#1049EB]">
+                Why Shop Noma Exists
+              </span>
+              <h2 className="text-2xl font-extrabold leading-snug tracking-tight text-slate-950 sm:text-3xl">
+                One trusted destination for your wardrobe, your kitchen, and your brand.
               </h2>
+              <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+                Shop Noma started with a simple belief: whether you are ordering a pair of women&apos;s
+                heels or men&apos;s loafers, restocking wholesale footwear for your boutique, or
+                equipping your kitchen with reliable air fryers and cookware, shopping online in
+                Nigeria should never feel like a gamble.
+              </p>
+              <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
+                We removed surprise rider charges by building transparent state-by-state delivery
+                estimates directly into checkout, backed by verified Kora bank transfers, live order
+                tracking, and hassle-free returns and size exchanges across all 36 states and the FCT.
+              </p>
             </div>
 
-            <div className="space-y-4 text-sm leading-relaxed text-slate-600 sm:text-base lg:col-span-7">
-              <p>
-                Noma started with a simple observation: whether you are buying a fresh pair of sneakers, restocking wholesale footwear bales for your boutique, equipping a catering kitchen, or upgrading your living room with a 4K display, online shopping in Nigeria should never feel like a gamble.
-              </p>
-              <p>
-                We eliminated hidden rider markups by building live state-by-state delivery estimation directly into the top bar and shopping bag—so you know your exact landing cost in Lagos, Abuja, Port Harcourt, or anywhere across all 36 states before you pay.
-              </p>
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4">
+                <img
+                  src="/images/about-noma-trust.jpg"
+                  alt="Shop Noma verified shopping, loafers, kitchen essentials, and tracked doorstep delivery"
+                  loading="lazy"
+                  className="aspect-[4/3] w-full rounded-xl object-contain"
+                />
+              </div>
             </div>
           </div>
 
           {/* Open Typography Key Figures */}
           <div className="grid grid-cols-2 gap-8 border-b border-slate-200 py-12 md:grid-cols-4">
             <div>
-              <span className="block text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <span className="block text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
                 36 + FCT
               </span>
               <span className="mt-1 block text-xs font-medium text-slate-500 sm:text-sm">
@@ -271,15 +327,15 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
               </span>
             </div>
             <div>
-              <span className="block text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <span className="block text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
                 Retail &amp; Bulk
               </span>
               <span className="mt-1 block text-xs font-medium text-slate-500 sm:text-sm">
-                Single units for homes &amp; wholesale bales for resellers
+                Single pairs for shoppers &amp; wholesale for resellers
               </span>
             </div>
             <div>
-              <span className="block text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <span className="block text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
                 24 – 48 hrs
               </span>
               <span className="mt-1 block text-xs font-medium text-slate-500 sm:text-sm">
@@ -287,21 +343,26 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
               </span>
             </div>
             <div>
-              <span className="block text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              <span className="block text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
                 100% Upfront
               </span>
               <span className="mt-1 block text-xs font-medium text-slate-500 sm:text-sm">
-                Transparent Naira pricing with zero surprise fees
+                Clear Naira pricing with zero surprise rider fees
               </span>
             </div>
           </div>
 
-          {/* 3-Column Visual Pillars */}
+          {/* 3-Column Visual Pillars — Grounded Real Catalog Photography + Guaranteed Working Links */}
           <div className="py-14">
             <div className="mb-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                What We Specialize In
-              </h2>
+              <div>
+                <h2 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">
+                  What We Specialize In
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                  Explore our curated departments — quality-checked and ready to ship nationwide.
+                </p>
+              </div>
               <Link
                 to="/catalog"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1049EB] hover:text-[#0D3EC7] hover:underline sm:text-sm"
@@ -312,28 +373,9 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
             </div>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {[
-                {
-                  title: 'Footwear & Contemporary Fashion',
-                  desc: 'Sneakers, leather shoes, and everyday apparel available in single pairs for retail shoppers or wholesale bales for resellers.',
-                  image: '/images/cat-clothing.png',
-                  href: '/category/clothing',
-                },
-                {
-                  title: 'Kitchen, Cookware & Catering',
-                  desc: 'Heavy-duty blenders, digital air fryers, stainless cookware, and catering supplies built for daily performance.',
-                  image: '/images/editorial-kitchen.png',
-                  href: '/category/kitchen',
-                },
-                {
-                  title: 'Smart Living, Power & Appliances',
-                  desc: '4K smart TVs, acoustic soundbars, energy-saving refrigerators, and lithium backup power systems.',
-                  image: '/images/hero-living-desktop.png',
-                  href: '/category/electronics',
-                },
-              ].map((item) => (
+              {specializationPillars.map((item) => (
                 <Link key={item.title} to={item.href} className="group block">
-                  <div className="aspect-[16/11] w-full overflow-hidden rounded-2xl bg-slate-100">
+                  <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F4F4F5]">
                     <img
                       src={item.image}
                       alt={item.title}
@@ -343,7 +385,7 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
                   </div>
                   <div className="mt-4 flex items-start justify-between gap-4">
                     <div>
-                      <h3 className="text-base font-bold text-slate-900 group-hover:underline sm:text-lg">
+                      <h3 className="text-base font-bold text-slate-950 group-hover:text-[#1049EB] sm:text-lg">
                         {item.title}
                       </h3>
                       <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">
@@ -353,7 +395,7 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
                     <ArrowUpRight
                       size={18}
                       weight="bold"
-                      className="mt-1 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-slate-900"
+                      className="mt-1 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#1049EB]"
                     />
                   </div>
                 </Link>
@@ -362,13 +404,14 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
           </div>
 
           {/* Bottom Editorial CTA Strip */}
-          <div className="flex flex-col items-start justify-between gap-6 rounded-2xl bg-slate-950 p-8 text-white sm:p-12 lg:flex-row lg:items-center">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-slate-950 p-8 text-white sm:p-12 lg:flex-row lg:items-center">
             <div className="max-w-xl">
-              <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Ready to shop or request a wholesale quote?
+              <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Ready to shop — or launch your brand on Shop Noma?
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-white/75 sm:text-sm">
-                Explore our live catalog online or speak directly with our team on WhatsApp for bulk orders.
+                Explore our live catalog online, launch your own custom Brand Storefront, or chat
+                with our team on WhatsApp for wholesale quotes.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -379,6 +422,12 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
                 <span>Start Shopping</span>
                 <ArrowRight size={15} weight="bold" />
               </Link>
+              <Link
+                to="/how-it-works"
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:text-sm"
+              >
+                <span>Grow Your Brand</span>
+              </Link>
               <a
                 href={`${whatsappUrl}?text=${encodeURIComponent('Hello Noma, I would like to inquire about wholesale/bulk or retail orders.')}`}
                 target="_blank"
@@ -386,7 +435,7 @@ export function StaticInfoPage({ type }: { type: StaticPageType }) {
                 className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:text-sm"
               >
                 <WhatsappLogo size={17} weight="fill" className="text-emerald-400" />
-                <span>Chat on WhatsApp</span>
+                <span>WhatsApp Desk</span>
               </a>
             </div>
           </div>
