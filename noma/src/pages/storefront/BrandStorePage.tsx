@@ -319,7 +319,7 @@ export const BrandStorePage: React.FC = () => {
                   : undefined
               }
             >
-              All ({storeProducts.length})
+              All
             </button>
             {storeCategoryPills.map((cat) => (
               <button
