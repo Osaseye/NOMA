@@ -74,6 +74,11 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
         icon: Storefront,
         badgeKey: 'vendors' as const,
       },
+      {
+        to: '/admin/brand-stores',
+        label: 'Brand Storefronts',
+        icon: Buildings,
+      },
       { to: '/admin/feedback', label: 'Feedback', icon: ChatCenteredText, badgeKey: 'feedback' as const },
       { to: '/admin/revenue', label: 'Revenue', icon: ChartLineUp },
       { to: '/admin/profit', label: 'Profit & Margin', icon: ChartBar },

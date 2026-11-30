@@ -52,6 +52,7 @@ export type Product = {
   badge: string
   discountBadge?: string
   brand?: string
+  brandStoreSlug?: string
   bulky?: boolean
   description: string
   specs: string[]
@@ -193,6 +194,43 @@ export type RefundRequest = {
   status: RefundStatus
   refundReference?: string
   adminNote?: string
+  createdAt: string
+  updatedAt?: string
+}
+
+export type BrandSurfaceTone = 'white' | 'warm-ivory' | 'noir-dark'
+export type BrandTypographyStyle = 'modern-sans' | 'editorial-serif' | 'bold-display'
+export type BrandHeroLayout = 'split-editorial' | 'full-bleed-banner' | 'minimal-boutique'
+export type BrandCardStyle = 'clean-square' | 'tall-fashion' | 'minimal-borderless'
+export type BrandUniquenessMotif =
+  | 'none'
+  | 'gold-hairline-strips'
+  | 'editorial-double-rule'
+  | 'signature-ribbon-bar'
+  | 'monogram-watermark'
+  | 'atelier-framed-cards'
+
+export type BrandStore = {
+  slug: string
+  name: string
+  tagline: string
+  bio: string
+  location?: string
+  instagramHandle?: string
+  whatsappNumber?: string
+  logoUrl?: string
+  bannerUrl?: string
+  supplierId?: string
+  primaryColor: string
+  accentColor: string
+  surfaceTone: BrandSurfaceTone
+  typographyStyle: BrandTypographyStyle
+  uniquenessMotif: BrandUniquenessMotif
+  ribbonText?: string
+  heroLayout: BrandHeroLayout
+  cardStyle: BrandCardStyle
+  featuredProductIds?: string[]
+  status: 'draft' | 'live'
   createdAt: string
   updatedAt?: string
 }

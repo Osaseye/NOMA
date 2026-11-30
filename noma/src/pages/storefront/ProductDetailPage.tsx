@@ -1,9 +1,16 @@
-import { ArrowLeft, ShoppingBag } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, SealCheck, ShoppingBag } from '@phosphor-icons/react'
 import { useEffect, useMemo } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link, useParams } from 'react-router-dom'
+import { ProductCard } from '../../components/commerce/ProductCard'
 import { EmptyState } from '../../design-system/components/EmptyState'
+import { BrandMotifTopAccent } from '../../features/brand-stores/BrandMotifAccent'
+import {
+  getBrandInitials,
+  type BrandThemeTokens,
+} from '../../features/brand-stores/brandThemeUtils'
 import { ProductDetail } from '../../features/storefront/ProductDetail'
+import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useCartStore } from '../../store/cartStore'
 import { useProductStore } from '../../store/productStore'
 import { formatNaira } from '../../utils/pricing'
@@ -21,9 +28,11 @@ function toShareImageUrl(url: string | undefined, productSlugOrId: string): stri
 }
 
 export function ProductDetailPage() {
-  const { slug } = useParams()
+  const { slug, storeSlug } = useParams<{ slug?: string; storeSlug?: string }>()
   const addItem = useCartStore((state) => state.addItem)
   const products = useProductStore((state) => state.products)
+  const getStoreBySlug = useBrandStoreStore((s) => s.getStoreBySlug)
+  const getStoreForProduct = useBrandStoreStore((s) => s.getStoreForProduct)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -51,6 +60,27 @@ export function ProductDetailPage() {
       )
     )
   }, [products, slug])
+
+  const matchedBrandStore = useMemo(() => {
+    if (storeSlug) return getStoreBySlug(storeSlug)
+    return getStoreForProduct(product)
+  }, [storeSlug, product, getStoreBySlug, getStoreForProduct])
+
+  const moreFromBrand = useMemo(() => {
+    if (!matchedBrandStore || !product) return []
+    const featuredIds = new Set(matchedBrandStore.featuredProductIds || [])
+    const brandLower = matchedBrandStore.name.trim().toLowerCase()
+    return products
+      .filter((p) => {
+        if (p.id === product.id) return false
+        if (p.brandStoreSlug?.toLowerCase() === matchedBrandStore.slug.toLowerCase()) return true
+        if (featuredIds.has(p.id)) return true
+        if (matchedBrandStore.supplierId && p.supplierId === matchedBrandStore.supplierId) return true
+        if (p.brand?.trim().toLowerCase() === brandLower) return true
+        return false
+      })
+      .slice(0, 4)
+  }, [matchedBrandStore, product, products])
 
   if (!product && products.length === 0) {
     return (
@@ -146,6 +176,18 @@ export function ProductDetailPage() {
       : {}),
   }
 
+  const brandTheme: BrandThemeTokens | undefined = matchedBrandStore
+    ? {
+        primaryColor: matchedBrandStore.primaryColor,
+        accentColor: matchedBrandStore.accentColor,
+        surfaceTone: matchedBrandStore.surfaceTone,
+        typographyStyle: matchedBrandStore.typographyStyle,
+        uniquenessMotif: matchedBrandStore.uniquenessMotif,
+        cardStyle: matchedBrandStore.cardStyle,
+        brandSlug: matchedBrandStore.slug,
+      }
+    : undefined
+
   return (
     <>
       <Helmet>
@@ -173,7 +215,78 @@ export function ProductDetailPage() {
         <script type="application/ld+json">{JSON.stringify(productJsonLd)}</script>
       </Helmet>
 
+      {matchedBrandStore ? (
+        <>
+          <BrandMotifTopAccent store={matchedBrandStore} />
+          <div className="border-b border-slate-200/80 bg-white">
+            <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+              <div className="flex items-center gap-3">
+                {matchedBrandStore.logoUrl ? (
+                  <img
+                    src={matchedBrandStore.logoUrl}
+                    alt={matchedBrandStore.name}
+                    className="h-9 w-9 rounded-xl border border-slate-200 bg-white object-contain p-1"
+                  />
+                ) : (
+                  <div
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-extrabold text-white"
+                    style={{ backgroundColor: matchedBrandStore.primaryColor }}
+                  >
+                    {getBrandInitials(matchedBrandStore.name)}
+                  </div>
+                )}
+                <div>
+                  <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                    <SealCheck
+                      size={13}
+                      weight="fill"
+                      style={{ color: matchedBrandStore.accentColor }}
+                    />
+                    <span>Official Brand Store</span>
+                  </div>
+                  <p className="text-sm font-bold text-slate-950">{matchedBrandStore.name}</p>
+                </div>
+              </div>
+
+              <Link
+                to={`/store/${encodeURIComponent(matchedBrandStore.slug)}`}
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: matchedBrandStore.primaryColor }}
+              >
+                <span>Visit Storefront</span>
+                <ArrowRight size={13} weight="bold" />
+              </Link>
+            </div>
+          </div>
+        </>
+      ) : null}
+
       <ProductDetail key={product.id} product={product} onAddToCart={handleAddToCart} />
+
+      {matchedBrandStore && moreFromBrand.length > 0 ? (
+        <section className="border-t border-slate-200/80 bg-white py-12">
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
+            <div className="mb-6 flex items-center justify-between gap-4">
+              <h2 className="text-lg font-extrabold tracking-tight text-slate-950 sm:text-xl">
+                More from {matchedBrandStore.name}
+              </h2>
+              <Link
+                to={`/store/${encodeURIComponent(matchedBrandStore.slug)}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+                style={{ color: matchedBrandStore.primaryColor }}
+              >
+                <span>View all</span>
+                <ArrowRight size={13} weight="bold" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-4">
+              {moreFromBrand.map((item) => (
+                <ProductCard key={item.id} product={item} brandTheme={brandTheme} />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
     </>
   )
 }

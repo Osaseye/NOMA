@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   CheckCircle,
   Globe,
@@ -280,7 +281,25 @@ export const VendorApplicationsPage: React.FC = () => {
                         <CheckCircle size={15} weight="bold" />
                         <span>Approve &amp; Email</span>
                       </button>
-                    ) : null}
+                    ) : (
+                      <Link
+                        to={`/admin/brand-stores?name=${encodeURIComponent(
+                          app.brandName,
+                        )}&slug=${encodeURIComponent(
+                          app.preferredHandle || '',
+                        )}&location=${encodeURIComponent(
+                          app.location,
+                        )}&ig=${encodeURIComponent(
+                          app.socialHandle,
+                        )}&wa=${encodeURIComponent(
+                          app.whatsappNumber,
+                        )}&bio=${encodeURIComponent(app.brandPitch)}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1049EB] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0D3EC7]"
+                      >
+                        <Storefront size={15} weight="bold" />
+                        <span>Create Storefront</span>
+                      </Link>
+                    )}
 
                     <a
                       href={waHref}

@@ -33,6 +33,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Official Brand Storefronts (/store/:slug): public read, admin-only write
+    match /brandStores/{storeSlug} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Supplier directory & wholesale cost terms: strictly admin-only
     match /suppliers/{supplierId} {
       allow read, write: if isAdmin();

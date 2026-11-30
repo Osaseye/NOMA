@@ -4,6 +4,7 @@ import { Check, Heart, Plus, Star } from '@phosphor-icons/react'
 import { motion, useReducedMotion } from 'motion/react'
 import { toast } from 'sonner'
 import type { Product } from '../../types/commerce'
+import type { BrandThemeTokens } from '../../features/brand-stores/brandThemeUtils'
 import { useCartStore } from '../../store/cartStore'
 import { useUserStore } from '../../store/userStore'
 import { formatNaira } from '../../utils/pricing'
@@ -14,9 +15,10 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1]
 interface ProductCardProps {
   product: Product
   index?: number
+  brandTheme?: BrandThemeTokens
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme }) => {
   const [added, setAdded] = useState(false)
   const prefersReducedMotion = useReducedMotion()
   const navigate = useNavigate()
@@ -41,6 +43,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       ? product.images.find((img) => img && img !== product.image && !img.includes('unsplash.com'))
       : undefined
 
+  const productHref = brandTheme?.brandSlug
+    ? `/store/${encodeURIComponent(brandTheme.brandSlug)}/product/${encodeURIComponent(
+        product.slug || product.id,
+      )}`
+    : `/product/${product.slug || product.id}`
+
+  const isDarkBrand = brandTheme?.surfaceTone === 'noir-dark'
+  const isBorderless = brandTheme?.cardStyle === 'minimal-borderless'
+  const isTallFashion = brandTheme?.cardStyle === 'tall-fashion'
+  const hasAtelierFrame =
+    brandTheme?.uniquenessMotif === 'atelier-framed-cards' ||
+    brandTheme?.uniquenessMotif === 'gold-hairline-strips'
+
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
@@ -48,7 +63,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
     if (hasSizes) {
       toast.info('Select a size option to add to bag')
-      navigate(`/product/${product.slug || product.id}`)
+      navigate(productHref)
       return
     }
 
@@ -66,14 +81,29 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   return (
     <MotionLink
-      to={`/product/${product.slug || product.id}`}
+      to={productHref}
       whileHover={prefersReducedMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-      className="group relative flex h-full flex-col justify-between rounded-2xl border border-slate-200/70 bg-white p-3 transition-[border-color,box-shadow] duration-200 hover:border-slate-300 hover:shadow-md sm:p-4"
+      style={
+        hasAtelierFrame && brandTheme?.accentColor
+          ? { borderColor: `${brandTheme.accentColor}55` }
+          : undefined
+      }
+      className={`group relative flex h-full flex-col justify-between transition-[border-color,box-shadow] duration-200 ${
+        isBorderless
+          ? `rounded-xl p-1 ${isDarkBrand ? 'text-white' : 'text-slate-900'}`
+          : isDarkBrand
+            ? 'rounded-2xl border border-white/10 bg-[#121620] p-3 text-white hover:border-white/25 sm:p-4'
+            : 'rounded-2xl border border-slate-200/70 bg-white p-3 hover:border-slate-300 hover:shadow-md sm:p-4'
+      }`}
     >
       <div>
         {/* Soft Rounded Product Image Well */}
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#F4F4F5]">
+        <div
+          className={`relative w-full overflow-hidden rounded-xl ${
+            isTallFashion ? 'aspect-[3/4]' : 'aspect-square'
+          } ${isDarkBrand ? 'bg-white/95' : 'bg-[#F4F4F5]'}`}
+        >
           <img
             src={product.image}
             alt={product.name}
@@ -142,7 +172,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             ) : null}
           </div>
 
-          <h3 className="mt-1 line-clamp-2 text-xs font-semibold leading-snug text-slate-900 transition-colors group-hover:text-slate-700 sm:text-sm">
+          <h3
+            className={`mt-1 line-clamp-2 text-xs font-semibold leading-snug transition-colors sm:text-sm ${
+              isDarkBrand
+                ? 'text-white group-hover:text-slate-200'
+                : 'text-slate-900 group-hover:text-slate-700'
+            }`}
+          >
             {product.name}
           </h3>
         </div>
@@ -151,7 +187,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       {/* Price & Add Button */}
       <div className="mt-3.5 flex items-center justify-between gap-2 pt-2">
         <div className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold tabular-nums text-slate-900 sm:text-base">
+          <span
+            className={`block truncate text-sm font-bold tabular-nums sm:text-base ${
+              isDarkBrand ? 'text-white' : 'text-slate-900'
+            }`}
+          >
             {formatNaira(product.finalPrice)}
           </span>
           {retailCompareAt ? (
@@ -167,10 +207,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             onClick={handleAddToCart}
             whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
             aria-label={added ? 'Added to bag' : hasSizes ? 'Select options' : 'Add to bag'}
+            style={
+              !added && brandTheme?.primaryColor
+                ? { backgroundColor: brandTheme.primaryColor, color: '#FFFFFF' }
+                : undefined
+            }
             className={`inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors sm:w-auto sm:px-3.5 ${
               added
                 ? 'bg-emerald-600 text-white'
-                : 'bg-slate-900 text-white hover:bg-[#1049EB]'
+                : brandTheme?.primaryColor
+                  ? 'hover:opacity-90'
+                  : 'bg-slate-900 text-white hover:bg-[#1049EB]'
             }`}
           >
             {added ? (

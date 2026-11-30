@@ -55,6 +55,18 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/store/:storeSlug',
+        element: lazyView(() =>
+          import('../pages/storefront/BrandStorePage').then((m) => m.BrandStorePage),
+        ),
+      },
+      {
+        path: '/store/:storeSlug/product/:slug',
+        element: lazyView(() =>
+          import('../pages/storefront/ProductDetailPage').then((m) => m.ProductDetailPage),
+        ),
+      },
+      {
         path: '/cart',
         element: lazyView(() => import('../pages/storefront/CartPage').then((m) => m.CartPage)),
       },
@@ -321,6 +333,12 @@ export const router = createBrowserRouter([
               import('../pages/admin/VendorApplicationsPage').then(
                 (m) => m.VendorApplicationsPage,
               ),
+            ),
+          },
+          {
+            path: 'brand-stores',
+            element: lazyView(() =>
+              import('../pages/admin/BrandStoresPage').then((m) => m.BrandStoresPage),
             ),
           },
           {

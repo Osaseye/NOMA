@@ -8,6 +8,7 @@ import { router } from '../routes/router'
 import { authService } from '../services/firebase/authService'
 import { useProductStore } from '../store/productStore'
 import { useAdminStore } from '../store/adminStore'
+import { useBrandStoreStore } from '../store/brandStoreStore'
 import { useUserStore } from '../store/userStore'
 
 const queryClient = new QueryClient()
@@ -16,6 +17,7 @@ export default function App() {
   useEffect(() => {
     const unsubProducts = useProductStore.getState().initFirebaseListeners()
     const unsubSettings = useAdminStore.getState().initSettingsListener()
+    const unsubBrandStores = useBrandStoreStore.getState().initBrandStoresListener()
     const unsubAuth = authService.subscribeAuthState((authUser, userDoc) => {
       useUserStore.getState().syncFromFirebaseUser(authUser, userDoc)
       if (!authUser) {
@@ -28,6 +30,7 @@ export default function App() {
     return () => {
       unsubProducts()
       unsubSettings()
+      unsubBrandStores()
       unsubAuth()
     }
   }, [])
