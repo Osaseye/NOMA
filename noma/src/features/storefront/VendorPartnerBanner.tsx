@@ -52,7 +52,7 @@ export function VendorPartnerBanner() {
                 </Link>
 
                 <Link
-                  to="/help"
+                  to="/how-it-works"
                   className="inline-flex h-11 items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-800 transition-colors hover:border-slate-950 hover:text-slate-950 sm:text-sm"
                 >
                   How Shop Noma Works

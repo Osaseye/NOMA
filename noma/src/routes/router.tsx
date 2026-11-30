@@ -129,6 +129,18 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/how-it-works',
+        element: lazyView(() =>
+          import('../pages/storefront/HowNomaWorksPage').then((m) => m.HowNomaWorksPage),
+        ),
+      },
+      {
+        path: '/vendors/how-it-works',
+        element: lazyView(() =>
+          import('../pages/storefront/HowNomaWorksPage').then((m) => m.HowNomaWorksPage),
+        ),
+      },
+      {
         path: '/about',
         element: lazyView(
           () => import('../pages/storefront/StaticInfoPage').then((m) => m.StaticInfoPage),
