@@ -293,6 +293,8 @@ export const VendorApplicationsPage: React.FC = () => {
                           app.socialHandle,
                         )}&wa=${encodeURIComponent(
                           app.whatsappNumber,
+                        )}&email=${encodeURIComponent(
+                          app.email,
                         )}&bio=${encodeURIComponent(app.brandPitch)}`}
                         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1049EB] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0D3EC7]"
                       >

@@ -6,8 +6,8 @@ import { ProductCard } from '../../components/commerce/ProductCard'
 import { EmptyState } from '../../design-system/components/EmptyState'
 import { BrandMotifTopAccent } from '../../features/brand-stores/BrandMotifAccent'
 import {
+  buildBrandThemeTokens,
   getBrandInitials,
-  type BrandThemeTokens,
 } from '../../features/brand-stores/brandThemeUtils'
 import { ProductDetail } from '../../features/storefront/ProductDetail'
 import { useBrandStoreStore } from '../../store/brandStoreStore'
@@ -176,17 +176,7 @@ export function ProductDetailPage() {
       : {}),
   }
 
-  const brandTheme: BrandThemeTokens | undefined = matchedBrandStore
-    ? {
-        primaryColor: matchedBrandStore.primaryColor,
-        accentColor: matchedBrandStore.accentColor,
-        surfaceTone: matchedBrandStore.surfaceTone,
-        typographyStyle: matchedBrandStore.typographyStyle,
-        uniquenessMotif: matchedBrandStore.uniquenessMotif,
-        cardStyle: matchedBrandStore.cardStyle,
-        brandSlug: matchedBrandStore.slug,
-      }
-    : undefined
+  const brandTheme = matchedBrandStore ? buildBrandThemeTokens(matchedBrandStore) : undefined
 
   return (
     <>

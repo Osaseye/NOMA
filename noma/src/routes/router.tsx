@@ -226,6 +226,20 @@ export const router = createBrowserRouter([
     element: lazyView(() => import('../pages/admin/LoginPage').then((m) => m.LoginPage)),
   },
   {
+    path: '/vendor',
+    errorElement: <RouteErrorPage />,
+    element: lazyView(() =>
+      import('../pages/vendor/VendorPortalPage').then((m) => m.VendorPortalPage),
+    ),
+  },
+  {
+    path: '/vendor/login',
+    errorElement: <RouteErrorPage />,
+    element: lazyView(() =>
+      import('../pages/vendor/VendorPortalPage').then((m) => m.VendorPortalPage),
+    ),
+  },
+  {
     path: '/admin/register',
     errorElement: <RouteErrorPage />,
     element: lazyView(() =>

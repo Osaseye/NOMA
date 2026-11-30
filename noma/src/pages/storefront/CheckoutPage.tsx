@@ -28,6 +28,7 @@ import {
   useCartStore,
 } from '../../store/cartStore'
 import { useAdminStore } from '../../store/adminStore'
+import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useProductStore } from '../../store/productStore'
 import { useUserStore } from '../../store/userStore'
 import type { OrderItem } from '../../types/commerce'
@@ -291,6 +292,21 @@ export function CheckoutPage() {
 
       const deliveryArea = [neighborhood.trim(), city.trim(), state].filter(Boolean).join(', ')
 
+      // Stamp matching Brand Storefront owner emails so approved vendors can see
+      // their own orders in /vendor and receive instant order alert emails.
+      const allProducts = useProductStore.getState().products
+      const getStoreForProduct = useBrandStoreStore.getState().getStoreForProduct
+      const vendorEmailSet = new Set<string>()
+      for (const item of orderItems) {
+        const prod = allProducts.find((p) => p.id === item.productId)
+        if (!prod) continue
+        const matchedStore = getStoreForProduct(prod)
+        if (matchedStore?.ownerEmail && matchedStore.ownerEmail.includes('@')) {
+          vendorEmailSet.add(matchedStore.ownerEmail.trim().toLowerCase())
+        }
+      }
+      const vendorEmails = Array.from(vendorEmailSet)
+
       const savedOrder = await useProductStore.getState().addOrder({
         id: '',
         customer: fullName.trim(),
@@ -312,6 +328,7 @@ export function CheckoutPage() {
         neighborhood: neighborhood.trim(),
         createdAt: new Date().toISOString(),
         ...(profile.uid ? { userId: profile.uid } : {}),
+        ...(vendorEmails.length > 0 ? { vendorEmails } : {}),
       })
 
       clearCart()

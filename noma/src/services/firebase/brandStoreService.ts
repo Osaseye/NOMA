@@ -11,8 +11,10 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../lib/firebase'
 import type {
+  BrandCardRadius,
   BrandCardStyle,
   BrandHeroLayout,
+  BrandLogoWellPosition,
   BrandStore,
   BrandSurfaceTone,
   BrandTypographyStyle,
@@ -27,20 +29,31 @@ function mapBrandStore(slug: string, d: DocumentData): BrandStore {
     name: String(d.name || ''),
     tagline: String(d.tagline || ''),
     bio: String(d.bio || ''),
+    manifesto: d.manifesto ? String(d.manifesto) : undefined,
     location: d.location ? String(d.location) : undefined,
     instagramHandle: d.instagramHandle ? String(d.instagramHandle) : undefined,
+    tiktokHandle: d.tiktokHandle ? String(d.tiktokHandle) : undefined,
+    websiteUrl: d.websiteUrl ? String(d.websiteUrl) : undefined,
     whatsappNumber: d.whatsappNumber ? String(d.whatsappNumber) : undefined,
+    ownerEmail: d.ownerEmail ? String(d.ownerEmail) : undefined,
     logoUrl: d.logoUrl ? String(d.logoUrl) : undefined,
     bannerUrl: d.bannerUrl ? String(d.bannerUrl) : undefined,
+    lookbookImages: Array.isArray(d.lookbookImages) ? d.lookbookImages : [],
     supplierId: d.supplierId ? String(d.supplierId) : undefined,
     primaryColor: String(d.primaryColor || '#111827'),
-    accentColor: String(d.accentColor || '#FEB719'),
+    accentColor: String(d.accentColor || '#C89B3C'),
     surfaceTone: (d.surfaceTone as BrandSurfaceTone) || 'white',
     typographyStyle: (d.typographyStyle as BrandTypographyStyle) || 'modern-sans',
     uniquenessMotif: (d.uniquenessMotif as BrandUniquenessMotif) || 'gold-hairline-strips',
     ribbonText: d.ribbonText ? String(d.ribbonText) : undefined,
     heroLayout: (d.heroLayout as BrandHeroLayout) || 'split-editorial',
     cardStyle: (d.cardStyle as BrandCardStyle) || 'clean-square',
+    cardBgColor: d.cardBgColor ? String(d.cardBgColor) : undefined,
+    imageWellColor: d.imageWellColor ? String(d.imageWellColor) : undefined,
+    cardRadius: (d.cardRadius as BrandCardRadius) || 'soft',
+    showLogoInCardWell: typeof d.showLogoInCardWell === 'boolean' ? d.showLogoInCardWell : true,
+    logoWellPosition: (d.logoWellPosition as BrandLogoWellPosition) || 'bottom-center',
+    brandHighlights: Array.isArray(d.brandHighlights) ? d.brandHighlights : [],
     featuredProductIds: Array.isArray(d.featuredProductIds) ? d.featuredProductIds : [],
     status: d.status === 'live' ? 'live' : 'draft',
     createdAt: typeof d.createdAt === 'string' ? d.createdAt : new Date().toISOString(),
@@ -116,19 +129,30 @@ export const brandStoreService = {
       uniquenessMotif: payload.uniquenessMotif,
       heroLayout: payload.heroLayout,
       cardStyle: payload.cardStyle,
+      cardRadius: payload.cardRadius || 'soft',
+      showLogoInCardWell: payload.showLogoInCardWell ?? true,
+      logoWellPosition: payload.logoWellPosition || 'bottom-center',
+      brandHighlights: (payload.brandHighlights || []).filter(Boolean),
+      lookbookImages: (payload.lookbookImages || []).filter(Boolean),
       featuredProductIds: payload.featuredProductIds || [],
       status: payload.status,
       createdAt: payload.createdAt,
       updatedAt: payload.updatedAt,
       serverUpdatedAt: serverTimestamp(),
     }
+    if (payload.manifesto) docData.manifesto = payload.manifesto
     if (payload.location) docData.location = payload.location
     if (payload.instagramHandle) docData.instagramHandle = payload.instagramHandle
+    if (payload.tiktokHandle) docData.tiktokHandle = payload.tiktokHandle
+    if (payload.websiteUrl) docData.websiteUrl = payload.websiteUrl
     if (payload.whatsappNumber) docData.whatsappNumber = payload.whatsappNumber
+    if (payload.ownerEmail) docData.ownerEmail = payload.ownerEmail.trim().toLowerCase()
     if (payload.logoUrl) docData.logoUrl = payload.logoUrl
     if (payload.bannerUrl) docData.bannerUrl = payload.bannerUrl
     if (payload.supplierId) docData.supplierId = payload.supplierId
     if (payload.ribbonText) docData.ribbonText = payload.ribbonText
+    if (payload.cardBgColor) docData.cardBgColor = payload.cardBgColor
+    if (payload.imageWellColor) docData.imageWellColor = payload.imageWellColor
 
     await setDoc(doc(db, COLLECTION_NAME, cleanSlug), docData)
     return payload

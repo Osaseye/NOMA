@@ -4,7 +4,11 @@ import { Check, Heart, Plus, Star } from '@phosphor-icons/react'
 import { motion, useReducedMotion } from 'motion/react'
 import { toast } from 'sonner'
 import type { Product } from '../../types/commerce'
-import type { BrandThemeTokens } from '../../features/brand-stores/brandThemeUtils'
+import {
+  getBrandCardRadiusClass,
+  isDarkSurfaceTone,
+  type BrandThemeTokens,
+} from '../../features/brand-stores/brandThemeUtils'
 import { useCartStore } from '../../store/cartStore'
 import { useUserStore } from '../../store/userStore'
 import { formatNaira } from '../../utils/pricing'
@@ -49,12 +53,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
       )}`
     : `/product/${product.slug || product.id}`
 
-  const isDarkBrand = brandTheme?.surfaceTone === 'noir-dark'
+  const isDarkBrand = brandTheme ? isDarkSurfaceTone(brandTheme.surfaceTone) : false
   const isBorderless = brandTheme?.cardStyle === 'minimal-borderless'
   const isTallFashion = brandTheme?.cardStyle === 'tall-fashion'
+  const isEditorial45 = brandTheme?.cardStyle === 'editorial-4-5'
+  const isArched = brandTheme?.uniquenessMotif === 'botanical-arch-frame'
   const hasAtelierFrame =
     brandTheme?.uniquenessMotif === 'atelier-framed-cards' ||
-    brandTheme?.uniquenessMotif === 'gold-hairline-strips'
+    brandTheme?.uniquenessMotif === 'gold-hairline-strips' ||
+    brandTheme?.uniquenessMotif === 'corner-crest-brackets'
+  const radiusClasses = getBrandCardRadiusClass(brandTheme?.cardRadius)
+  const showInnerLogo = Boolean(
+    brandTheme &&
+      brandTheme.showLogoInCardWell !== false &&
+      (brandTheme.logoUrl || brandTheme.brandName),
+  )
+  const logoPosClass =
+    brandTheme?.logoWellPosition === 'bottom-left'
+      ? 'left-2.5 justify-start'
+      : brandTheme?.logoWellPosition === 'bottom-right'
+        ? 'right-2.5 justify-end'
+        : 'inset-x-0 justify-center'
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -84,31 +103,39 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
       to={productHref}
       whileHover={prefersReducedMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-      style={
-        hasAtelierFrame && brandTheme?.accentColor
-          ? { borderColor: `${brandTheme.accentColor}55` }
-          : undefined
-      }
+      style={{
+        ...(brandTheme?.cardBgColor ? { backgroundColor: brandTheme.cardBgColor } : {}),
+        ...(hasAtelierFrame && brandTheme?.accentColor
+          ? { borderColor: `${brandTheme.accentColor}66` }
+          : {}),
+      }}
       className={`group relative flex h-full flex-col justify-between transition-[border-color,box-shadow] duration-200 ${
         isBorderless
-          ? `rounded-xl p-1 ${isDarkBrand ? 'text-white' : 'text-slate-900'}`
+          ? `${radiusClasses.outer} p-1 ${isDarkBrand ? 'text-white' : 'text-slate-900'}`
           : isDarkBrand
-            ? 'rounded-2xl border border-white/10 bg-[#121620] p-3 text-white hover:border-white/25 sm:p-4'
-            : 'rounded-2xl border border-slate-200/70 bg-white p-3 hover:border-slate-300 hover:shadow-md sm:p-4'
+            ? `${radiusClasses.outer} border border-white/10 bg-[#121620] p-3 text-white hover:border-white/25 sm:p-4`
+            : `${radiusClasses.outer} border border-slate-200/70 bg-white p-3 hover:border-slate-300 hover:shadow-md sm:p-4`
       }`}
     >
       <div>
-        {/* Soft Rounded Product Image Well */}
+        {/* Soft Rounded Product Image Well (Supports custom color + inner brand logo at bottom) */}
         <div
-          className={`relative w-full overflow-hidden rounded-xl ${
-            isTallFashion ? 'aspect-[3/4]' : 'aspect-square'
+          style={
+            brandTheme?.imageWellColor ? { backgroundColor: brandTheme.imageWellColor } : undefined
+          }
+          className={`relative w-full overflow-hidden ${
+            isArched ? 'rounded-t-[999px] rounded-b-xl' : radiusClasses.inner
+          } ${
+            isTallFashion ? 'aspect-[3/4]' : isEditorial45 ? 'aspect-[4/5]' : 'aspect-square'
           } ${isDarkBrand ? 'bg-white/95' : 'bg-[#F4F4F5]'}`}
         >
           <img
             src={product.image}
             alt={product.name}
             loading="lazy"
-            className={`h-full w-full object-contain p-4 mix-blend-multiply transition-all duration-500 ${
+            className={`h-full w-full object-contain ${
+              showInnerLogo ? 'p-4 pb-8' : 'p-4'
+            } mix-blend-multiply transition-all duration-500 ${
               secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
             }`}
           />
@@ -117,8 +144,32 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
               src={secondaryImage}
               alt={`${product.name} alternate view`}
               loading="lazy"
-              className="absolute inset-0 h-full w-full object-contain p-4 mix-blend-multiply opacity-0 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100"
+              className={`absolute inset-0 h-full w-full object-contain ${
+                showInnerLogo ? 'p-4 pb-8' : 'p-4'
+              } mix-blend-multiply opacity-0 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100`}
             />
+          ) : null}
+
+          {/* Inner Product-Well Brand Logo Signature (Positioned inside bottom of product space) */}
+          {showInnerLogo && brandTheme ? (
+            <div
+              className={`pointer-events-none absolute bottom-2 z-10 flex items-center px-2 ${logoPosClass}`}
+            >
+              {brandTheme.logoUrl ? (
+                <img
+                  src={brandTheme.logoUrl}
+                  alt={brandTheme.brandName || 'Brand'}
+                  className="h-5 max-w-[84px] object-contain opacity-90 drop-shadow-[0_1px_1px_rgba(255,255,255,0.8)]"
+                />
+              ) : (
+                <span
+                  className="text-[10px] font-extrabold uppercase tracking-[0.16em] opacity-75"
+                  style={{ color: brandTheme.primaryColor }}
+                >
+                  {brandTheme.brandName}
+                </span>
+              )}
+            </div>
           ) : null}
 
           {/* Top-Left Neutral Badge */}

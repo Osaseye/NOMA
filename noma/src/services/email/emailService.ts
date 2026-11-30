@@ -121,6 +121,41 @@ export const emailService = {
       )
     }
 
+    if (Array.isArray(order.vendorEmails) && order.vendorEmails.length > 0) {
+      const uniqueVendorEmails = Array.from(
+        new Set(
+          order.vendorEmails
+            .map((e) => e.trim().toLowerCase())
+            .filter((e) => e.includes('@') && e !== options?.adminEmail?.trim().toLowerCase()),
+        ),
+      )
+      for (const vendorEmail of uniqueVendorEmails) {
+        const vendorMail = adminNewOrderEmail({
+          orderId: order.id,
+          customerName: order.customer,
+          customerPhone: order.phone,
+          customerEmail: order.email,
+          deliveryArea: order.deliveryArea || order.state || 'Nigeria',
+          items,
+          total: order.total,
+          deliveryFee: order.deliveryFee || 0,
+          markupEarned: 0,
+          paymentMethod: order.paymentMethod,
+          paymentRef: order.paymentRef,
+          storefrontUrl: `${storefrontUrl}/vendor`,
+        })
+        tasks.push(
+          postEmail({
+            to: vendorEmail,
+            subject: `New Brand Order ${order.id} on Shop Noma`,
+            html: vendorMail.html,
+            text: `${vendorMail.text}\n\nManage this order in your Vendor Portal: ${storefrontUrl}/vendor`,
+            replyTo: options?.adminEmail,
+          }),
+        )
+      }
+    }
+
     await Promise.allSettled(tasks)
   },
 

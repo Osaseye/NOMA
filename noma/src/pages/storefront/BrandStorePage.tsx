@@ -3,11 +3,14 @@ import { Helmet } from 'react-helmet-async'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  CheckCircle,
+  Globe,
   InstagramLogo,
   MagnifyingGlass,
   MapPin,
   SealCheck,
   Storefront,
+  TiktokLogo,
   WhatsappLogo,
 } from '@phosphor-icons/react'
 import { ProductCard } from '../../components/commerce/ProductCard'
@@ -16,10 +19,11 @@ import {
   BrandMotifTopAccent,
 } from '../../features/brand-stores/BrandMotifAccent'
 import {
+  buildBrandThemeTokens,
   getBrandHeadingStyle,
   getBrandInitials,
   getBrandSurfaceClasses,
-  type BrandThemeTokens,
+  isDarkSurfaceTone,
 } from '../../features/brand-stores/brandThemeUtils'
 import { brandStoreService } from '../../services/firebase/brandStoreService'
 import { useBrandStoreStore } from '../../store/brandStoreStore'
@@ -31,6 +35,13 @@ function buildInstagramUrl(handle?: string): string | null {
   const clean = handle.trim()
   if (/^https?:\/\//i.test(clean)) return clean
   return `https://instagram.com/${clean.replace(/^@/, '')}`
+}
+
+function buildTikTokUrl(handle?: string): string | null {
+  if (!handle?.trim()) return null
+  const clean = handle.trim()
+  if (/^https?:\/\//i.test(clean)) return clean
+  return `https://tiktok.com/@${clean.replace(/^@/, '')}`
 }
 
 function buildWhatsAppUrl(phone?: string, brandName?: string): string | null {
@@ -165,19 +176,78 @@ export const BrandStorePage: React.FC = () => {
 
   const surface = getBrandSurfaceClasses(store.surfaceTone)
   const headingStyle = getBrandHeadingStyle(store.typographyStyle)
-  const isDark = store.surfaceTone === 'noir-dark'
+  const isDark = isDarkSurfaceTone(store.surfaceTone)
   const igHref = buildInstagramUrl(store.instagramHandle)
+  const tiktokHref = buildTikTokUrl(store.tiktokHandle)
   const waHref = buildWhatsAppUrl(store.whatsappNumber, store.name)
+  const brandTheme = buildBrandThemeTokens(store)
+  const highlights = (store.brandHighlights || []).filter(Boolean)
+  const heroProduct = storeProducts[0]
 
-  const brandTheme: BrandThemeTokens = {
-    primaryColor: store.primaryColor || '#111827',
-    accentColor: store.accentColor || '#FEB719',
-    surfaceTone: store.surfaceTone,
-    typographyStyle: store.typographyStyle,
-    uniquenessMotif: store.uniquenessMotif,
-    cardStyle: store.cardStyle,
-    brandSlug: store.slug,
-  }
+  const renderSocialRow = (centered = false) => (
+    <div
+      className={`mt-5 flex flex-wrap items-center gap-4 text-xs ${
+        centered ? 'justify-center' : ''
+      }`}
+    >
+      {store.location ? (
+        <span className={`inline-flex items-center gap-1 ${surface.textMuted}`}>
+          <MapPin size={14} />
+          {store.location}
+        </span>
+      ) : null}
+      {igHref ? (
+        <a
+          href={igHref}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-semibold hover:underline"
+          style={{ color: isDark ? store.accentColor : store.primaryColor }}
+        >
+          <InstagramLogo size={15} />
+          <span>{store.instagramHandle}</span>
+        </a>
+      ) : null}
+      {tiktokHref ? (
+        <a
+          href={tiktokHref}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-semibold hover:underline"
+          style={{ color: isDark ? store.accentColor : store.primaryColor }}
+        >
+          <TiktokLogo size={15} />
+          <span>{store.tiktokHandle}</span>
+        </a>
+      ) : null}
+      {store.websiteUrl ? (
+        <a
+          href={
+            /^https?:\/\//i.test(store.websiteUrl)
+              ? store.websiteUrl
+              : `https://${store.websiteUrl}`
+          }
+          target="_blank"
+          rel="noreferrer"
+          className={`inline-flex items-center gap-1 font-semibold hover:underline ${surface.textMuted}`}
+        >
+          <Globe size={14} />
+          <span>Website</span>
+        </a>
+      ) : null}
+      {waHref ? (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline"
+        >
+          <WhatsappLogo size={15} weight="fill" />
+          <span>WhatsApp Brand</span>
+        </a>
+      ) : null}
+    </div>
+  )
 
   return (
     <div
@@ -185,7 +255,7 @@ export const BrandStorePage: React.FC = () => {
       style={
         {
           '--brand-primary': store.primaryColor || '#111827',
-          '--brand-accent': store.accentColor || '#FEB719',
+          '--brand-accent': store.accentColor || '#C89B3C',
         } as React.CSSProperties
       }
     >
@@ -200,19 +270,19 @@ export const BrandStorePage: React.FC = () => {
       {/* Signature Uniqueness Motif Top Accent */}
       <BrandMotifTopAccent store={store} />
 
-      {/* Storefront Hero Section (Adapts to heroLayout) */}
+      {/* Storefront Hero Section (6 Creative Layout Templates) */}
       <section className={`relative overflow-hidden border-b ${surface.borderHairline}`}>
         <BrandMonogramBackdrop store={store} />
 
         {store.heroLayout === 'full-bleed-banner' && store.bannerUrl ? (
-          <div className="relative min-h-[300px] sm:min-h-[380px]">
+          <div className="relative min-h-[320px] sm:min-h-[400px]">
             <img
               src={store.bannerUrl}
               alt={store.name}
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
-            <div className="relative z-10 mx-auto flex min-h-[300px] w-full max-w-[1440px] flex-col justify-end px-4 py-10 text-white sm:min-h-[380px] sm:px-6 lg:px-8">
+            <div className="relative z-10 mx-auto flex min-h-[320px] w-full max-w-[1440px] flex-col justify-end px-4 py-10 text-white sm:min-h-[400px] sm:px-6 lg:px-8">
               <div className="flex flex-wrap items-center gap-4">
                 {store.logoUrl ? (
                   <img
@@ -234,7 +304,10 @@ export const BrandStorePage: React.FC = () => {
                     <SealCheck size={15} weight="fill" style={{ color: store.accentColor }} />
                     <span>Official Brand Store on Shop Noma</span>
                   </div>
-                  <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl lg:text-5xl" style={headingStyle}>
+                  <h1
+                    className="mt-1 text-3xl font-extrabold sm:text-4xl lg:text-5xl"
+                    style={headingStyle}
+                  >
                     {store.name}
                   </h1>
                   {store.tagline ? (
@@ -246,13 +319,132 @@ export const BrandStorePage: React.FC = () => {
               </div>
             </div>
           </div>
+        ) : store.heroLayout === 'editorial-magazine-cover' ? (
+          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+            <div className="text-center">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em]">
+                <SealCheck size={14} weight="fill" style={{ color: store.accentColor }} />
+                <span className={surface.textMuted}>Official Shop Noma Atelier</span>
+              </div>
+              <h1
+                className="mt-3 text-4xl font-extrabold sm:text-6xl lg:text-7xl"
+                style={headingStyle}
+              >
+                {store.name}
+              </h1>
+              {store.tagline ? (
+                <p className={`mx-auto mt-3 max-w-2xl text-sm sm:text-lg ${surface.textMuted}`}>
+                  {store.tagline}
+                </p>
+              ) : null}
+              {renderSocialRow(true)}
+            </div>
+            {store.bannerUrl ? (
+              <div
+                className={`mt-8 overflow-hidden rounded-2xl border ${surface.borderHairline}`}
+                style={{ borderColor: `${store.accentColor}66` }}
+              >
+                <img
+                  src={store.bannerUrl}
+                  alt={store.name}
+                  className="max-h-[420px] w-full object-cover"
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : store.heroLayout === 'lookbook-collage' ? (
+          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                {store.logoUrl ? (
+                  <img
+                    src={store.logoUrl}
+                    alt={store.name}
+                    className={`h-14 w-14 rounded-2xl border bg-white object-contain p-1.5 ${surface.borderHairline}`}
+                  />
+                ) : null}
+                <h1 className="mt-4 text-3xl font-extrabold sm:text-5xl" style={headingStyle}>
+                  {store.name}
+                </h1>
+                {store.tagline ? (
+                  <p className="mt-3 text-base font-medium">{store.tagline}</p>
+                ) : null}
+                {store.bio ? (
+                  <p className={`mt-2 text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
+                    {store.bio}
+                  </p>
+                ) : null}
+                {renderSocialRow(false)}
+              </div>
+              <div className="grid grid-cols-3 gap-3 lg:col-span-7">
+                {(store.lookbookImages && store.lookbookImages.length > 0
+                  ? store.lookbookImages
+                  : storeProducts.slice(0, 3).map((p) => p.image)
+                )
+                  .slice(0, 3)
+                  .map((src, idx) => (
+                    <div
+                      key={idx}
+                      className={`overflow-hidden rounded-2xl border bg-[#F4F4F5] ${surface.borderHairline} ${
+                        idx === 1 ? 'mt-5' : ''
+                      }`}
+                    >
+                      <img
+                        src={src}
+                        alt={`${store.name} lookbook ${idx + 1}`}
+                        className="aspect-[3/4] w-full object-cover"
+                      />
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+        ) : store.heroLayout === 'asymmetric-spotlight' ? (
+          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.15em]">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: store.accentColor }}
+                  />
+                  <span className={surface.textMuted}>Signature Spotlight</span>
+                </div>
+                <h1 className="mt-3 text-3xl font-extrabold sm:text-5xl" style={headingStyle}>
+                  {store.name}
+                </h1>
+                {store.tagline ? (
+                  <p className="mt-3 max-w-xl text-base font-semibold">{store.tagline}</p>
+                ) : null}
+                {store.bio ? (
+                  <p className={`mt-2 max-w-xl text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
+                    {store.bio}
+                  </p>
+                ) : null}
+                {renderSocialRow(false)}
+              </div>
+              <div className="lg:col-span-5">
+                {heroProduct ? (
+                  <div className="mx-auto max-w-xs">
+                    <ProductCard product={heroProduct} brandTheme={brandTheme} />
+                  </div>
+                ) : store.bannerUrl ? (
+                  <img
+                    src={store.bannerUrl}
+                    alt={store.name}
+                    className="aspect-[4/3] w-full rounded-2xl object-cover"
+                  />
+                ) : null}
+              </div>
+            </div>
+          </div>
         ) : store.heroLayout === 'minimal-boutique' ? (
           <div className="relative z-10 mx-auto max-w-3xl px-4 py-12 text-center sm:px-6 sm:py-16">
             {store.logoUrl ? (
               <img
                 src={store.logoUrl}
                 alt={`${store.name} logo`}
-                className={`mx-auto h-16 w-16 rounded-2xl border object-contain p-1.5 ${surface.borderHairline} bg-white`}
+                className={`mx-auto h-16 w-16 rounded-2xl border bg-white object-contain p-1.5 ${surface.borderHairline}`}
               />
             ) : (
               <div
@@ -284,37 +476,7 @@ export const BrandStorePage: React.FC = () => {
               </p>
             ) : null}
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs">
-              {store.location ? (
-                <span className={`inline-flex items-center gap-1 ${surface.textMuted}`}>
-                  <MapPin size={14} />
-                  {store.location}
-                </span>
-              ) : null}
-              {igHref ? (
-                <a
-                  href={igHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold hover:underline"
-                  style={{ color: isDark ? store.accentColor : store.primaryColor }}
-                >
-                  <InstagramLogo size={15} />
-                  <span>{store.instagramHandle}</span>
-                </a>
-              ) : null}
-              {waHref ? (
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline"
-                >
-                  <WhatsappLogo size={15} weight="fill" />
-                  <span>Chat with {store.name}</span>
-                </a>
-              ) : null}
-            </div>
+            {renderSocialRow(true)}
           </div>
         ) : (
           /* Default: split-editorial */
@@ -359,37 +521,7 @@ export const BrandStorePage: React.FC = () => {
                   </p>
                 ) : null}
 
-                <div className="mt-5 flex flex-wrap items-center gap-4 text-xs">
-                  {store.location ? (
-                    <span className={`inline-flex items-center gap-1 ${surface.textMuted}`}>
-                      <MapPin size={14} />
-                      {store.location}
-                    </span>
-                  ) : null}
-                  {igHref ? (
-                    <a
-                      href={igHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold hover:underline"
-                      style={{ color: isDark ? store.accentColor : store.primaryColor }}
-                    >
-                      <InstagramLogo size={15} />
-                      <span>{store.instagramHandle}</span>
-                    </a>
-                  ) : null}
-                  {waHref ? (
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline"
-                    >
-                      <WhatsappLogo size={15} weight="fill" />
-                      <span>WhatsApp Brand</span>
-                    </a>
-                  ) : null}
-                </div>
+                {renderSocialRow(false)}
               </div>
 
               {store.bannerUrl ? (
@@ -415,6 +547,20 @@ export const BrandStorePage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Brand Highlights / Promises Strip */}
+      {highlights.length > 0 ? (
+        <section className={`border-b ${surface.borderHairline}`}>
+          <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 py-3.5 text-xs font-semibold sm:px-6 lg:px-8">
+            {highlights.map((h) => (
+              <span key={h} className="inline-flex items-center gap-2">
+                <CheckCircle size={15} weight="fill" style={{ color: store.accentColor }} />
+                <span>{h}</span>
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Scoped Search + Category Filter Bar */}
       <section className="mx-auto w-full max-w-[1440px] px-4 pt-8 sm:px-6 lg:px-8">
@@ -486,6 +632,27 @@ export const BrandStorePage: React.FC = () => {
             ))}
           </div>
         )}
+
+        {/* Brand Story / Manifesto Block */}
+        {store.manifesto ? (
+          <div
+            className={`mt-14 rounded-2xl border p-6 text-center sm:p-10 ${surface.borderHairline}`}
+            style={{ borderColor: `${store.accentColor}55` }}
+          >
+            <p
+              className="text-[11px] font-bold uppercase tracking-[0.2em]"
+              style={{ color: store.accentColor }}
+            >
+              Our Story · {store.name}
+            </p>
+            <p
+              className="mx-auto mt-3 max-w-2xl text-base leading-relaxed sm:text-xl"
+              style={headingStyle}
+            >
+              &ldquo;{store.manifesto}&rdquo;
+            </p>
+          </div>
+        ) : null}
       </section>
     </div>
   )

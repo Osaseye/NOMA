@@ -17,10 +17,24 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Catalog, categories, and storefront settings: public read, admin-only write
+    function isVendorForStore(slug) {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/brandStores/$(slug)) &&
+        get(/databases/$(database)/documents/brandStores/$(slug)).data.ownerEmail == request.auth.token.email;
+    }
+
+    // Catalog, categories, and storefront settings: public read; admin or owning brand vendor write
     match /products/{productId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() || (
+        request.resource.data.brandStoreSlug is string &&
+        isVendorForStore(request.resource.data.brandStoreSlug)
+      );
+      allow delete: if isAdmin() || (
+        resource.data.brandStoreSlug is string &&
+        isVendorForStore(resource.data.brandStoreSlug)
+      );
     }
 
     match /categories/{categoryId} {
@@ -86,7 +100,9 @@ service cloud.firestore {
         request.resource.data.total > 0 &&
         request.resource.data.customer is string;
       allow get: if true;
-      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        (isSignedIn() && request.auth.token.email is string && resource.data.vendorEmails is list && request.auth.token.email in resource.data.vendorEmails);
       allow update, delete: if isAdmin();
     }
 

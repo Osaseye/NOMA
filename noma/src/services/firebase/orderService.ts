@@ -101,6 +101,9 @@ function mapFirestoreOrder(id: string, data: DocumentData): Order {
     neighborhood: typeof data.neighborhood === 'string' ? data.neighborhood : undefined,
     createdAt: normalizeTimestamp(data.createdAt),
     userId: typeof data.userId === 'string' ? data.userId : undefined,
+    vendorEmails: Array.isArray(data.vendorEmails)
+      ? data.vendorEmails.map((e: unknown) => String(e).toLowerCase()).filter(Boolean)
+      : undefined,
   }
 }
 

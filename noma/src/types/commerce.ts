@@ -137,6 +137,7 @@ export type Order = {
   neighborhood?: string
   createdAt?: string
   userId?: string
+  vendorEmails?: string[]
 }
 
 export type Customer = {
@@ -198,10 +199,41 @@ export type RefundRequest = {
   updatedAt?: string
 }
 
-export type BrandSurfaceTone = 'white' | 'warm-ivory' | 'noir-dark'
-export type BrandTypographyStyle = 'modern-sans' | 'editorial-serif' | 'bold-display'
-export type BrandHeroLayout = 'split-editorial' | 'full-bleed-banner' | 'minimal-boutique'
-export type BrandCardStyle = 'clean-square' | 'tall-fashion' | 'minimal-borderless'
+export type BrandSurfaceTone =
+  | 'white'
+  | 'warm-ivory'
+  | 'champagne-cream'
+  | 'soft-blush'
+  | 'sage-linen'
+  | 'slate-mist'
+  | 'noir-dark'
+  | 'espresso-luxe'
+
+export type BrandTypographyStyle =
+  | 'modern-sans'
+  | 'editorial-serif'
+  | 'bold-display'
+  | 'luxury-tracked'
+  | 'soft-humanist'
+  | 'classic-monogram'
+
+export type BrandHeroLayout =
+  | 'split-editorial'
+  | 'full-bleed-banner'
+  | 'minimal-boutique'
+  | 'editorial-magazine-cover'
+  | 'lookbook-collage'
+  | 'asymmetric-spotlight'
+
+export type BrandCardStyle =
+  | 'clean-square'
+  | 'tall-fashion'
+  | 'editorial-4-5'
+  | 'minimal-borderless'
+
+export type BrandCardRadius = 'sharp' | 'soft' | 'pill-luxury'
+export type BrandLogoWellPosition = 'bottom-center' | 'bottom-left' | 'bottom-right'
+
 export type BrandUniquenessMotif =
   | 'none'
   | 'gold-hairline-strips'
@@ -209,17 +241,26 @@ export type BrandUniquenessMotif =
   | 'signature-ribbon-bar'
   | 'monogram-watermark'
   | 'atelier-framed-cards'
+  | 'corner-crest-brackets'
+  | 'vertical-brand-spine'
+  | 'botanical-arch-frame'
+  | 'dual-tone-split-bar'
 
 export type BrandStore = {
   slug: string
   name: string
   tagline: string
   bio: string
+  manifesto?: string
   location?: string
   instagramHandle?: string
+  tiktokHandle?: string
+  websiteUrl?: string
   whatsappNumber?: string
+  ownerEmail?: string
   logoUrl?: string
   bannerUrl?: string
+  lookbookImages?: string[]
   supplierId?: string
   primaryColor: string
   accentColor: string
@@ -229,6 +270,12 @@ export type BrandStore = {
   ribbonText?: string
   heroLayout: BrandHeroLayout
   cardStyle: BrandCardStyle
+  cardBgColor?: string
+  imageWellColor?: string
+  cardRadius?: BrandCardRadius
+  showLogoInCardWell?: boolean
+  logoWellPosition?: BrandLogoWellPosition
+  brandHighlights?: string[]
   featuredProductIds?: string[]
   status: 'draft' | 'live'
   createdAt: string

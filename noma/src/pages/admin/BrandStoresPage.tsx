@@ -19,6 +19,7 @@ import {
   BrandMotifTopAccent,
 } from '../../features/brand-stores/BrandMotifAccent'
 import {
+  getBrandCardRadiusClass,
   getBrandHeadingStyle,
   getBrandInitials,
   getBrandSurfaceClasses,
@@ -29,19 +30,41 @@ import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useProductStore } from '../../store/productStore'
 import { useSupplierStore } from '../../store/supplierStore'
 import type {
+  BrandCardRadius,
   BrandCardStyle,
   BrandHeroLayout,
+  BrandLogoWellPosition,
   BrandStore,
   BrandSurfaceTone,
   BrandTypographyStyle,
   BrandUniquenessMotif,
 } from '../../types/commerce'
 
+const SURFACE_TONES: Array<{ value: BrandSurfaceTone; label: string; swatch: string }> = [
+  { value: 'white', label: 'Crisp White', swatch: '#FFFFFF' },
+  { value: 'warm-ivory', label: 'Warm Ivory', swatch: '#FAF8F4' },
+  { value: 'champagne-cream', label: 'Champagne Cream', swatch: '#F6EFE6' },
+  { value: 'soft-blush', label: 'Soft Blush', swatch: '#FCF4F6' },
+  { value: 'sage-linen', label: 'Sage Linen', swatch: '#F2F5F1' },
+  { value: 'slate-mist', label: 'Slate Mist', swatch: '#F3F5F8' },
+  { value: 'noir-dark', label: 'Luxury Noir', swatch: '#0B0E14' },
+  { value: 'espresso-luxe', label: 'Deep Espresso', swatch: '#171210' },
+]
+
+const TYPOGRAPHY_STYLES: Array<{ value: BrandTypographyStyle; label: string; sample: string }> = [
+  { value: 'modern-sans', label: 'Modern Sans', sample: 'Clean & Contemporary' },
+  { value: 'editorial-serif', label: 'Editorial Serif', sample: 'Vogue Magazine Feel' },
+  { value: 'luxury-tracked', label: 'Luxury Tracked', sample: 'HIGH-FASHION ATELIER' },
+  { value: 'bold-display', label: 'Bold Display', sample: 'STREETWEAR IMPACT' },
+  { value: 'classic-monogram', label: 'Classic Italic Serif', sample: 'Heritage Boutique' },
+  { value: 'soft-humanist', label: 'Warm Boutique', sample: 'Friendly Everyday' },
+]
+
 const UNIQUENESS_MOTIFS: Array<{ value: BrandUniquenessMotif; label: string; hint: string }> = [
   {
     value: 'gold-hairline-strips',
     label: 'Gold Hairline Strips',
-    hint: 'Luxury metallic strips & delicate accent card borders (L’Oreal feel)',
+    hint: 'Metallic top/bottom strips & delicate accent card borders (L’Oreal feel)',
   },
   {
     value: 'editorial-double-rule',
@@ -51,7 +74,7 @@ const UNIQUENESS_MOTIFS: Array<{ value: BrandUniquenessMotif; label: string; hin
   {
     value: 'signature-ribbon-bar',
     label: 'Signature Ribbon Bar',
-    hint: 'Branded announcement ribbon bar in your primary & accent colors',
+    hint: 'Branded announcement bar in primary & accent colors',
   },
   {
     value: 'monogram-watermark',
@@ -61,13 +84,42 @@ const UNIQUENESS_MOTIFS: Array<{ value: BrandUniquenessMotif; label: string; hin
   {
     value: 'atelier-framed-cards',
     label: 'Atelier Framed Gallery',
-    hint: 'Fine accent-trimmed framing for luxury fashion & beauty items',
+    hint: 'Fine accent-trimmed framing for luxury fashion & beauty',
+  },
+  {
+    value: 'corner-crest-brackets',
+    label: 'Corner Crest Brackets',
+    hint: 'Architectural L-brackets framing the hero & product cards',
+  },
+  {
+    value: 'vertical-brand-spine',
+    label: 'Vertical Brand Spine',
+    hint: 'Rotated editorial brand watermark along the hero margin',
+  },
+  {
+    value: 'botanical-arch-frame',
+    label: 'Arched Boutique Frame',
+    hint: 'Soft arched top frame on product image wells (scents & skincare)',
+  },
+  {
+    value: 'dual-tone-split-bar',
+    label: 'Dual-Tone Luxury Split',
+    hint: 'Primary + Accent two-tone bar across storefront top',
   },
   {
     value: 'none',
-    label: 'Ultra-Clean Minimal',
-    hint: 'Pure understated neutrality with zero decorative trim',
+    label: 'Pure Minimal',
+    hint: 'Understated gallery canvas with zero decorative trim',
   },
+]
+
+const HERO_LAYOUTS: Array<{ value: BrandHeroLayout; label: string; hint: string }> = [
+  { value: 'split-editorial', label: 'Split Editorial', hint: 'Logo & story left, showcase right' },
+  { value: 'full-bleed-banner', label: 'Full-Bleed Banner', hint: 'Widescreen immersive hero' },
+  { value: 'editorial-magazine-cover', label: 'Magazine Cover', hint: 'Oversized title + wide visual' },
+  { value: 'lookbook-collage', label: 'Lookbook Collage', hint: '3-photo staggered fashion grid' },
+  { value: 'asymmetric-spotlight', label: 'Flagship Spotlight', hint: 'Hero story + live featured card' },
+  { value: 'minimal-boutique', label: 'Minimal Centered', hint: 'Centered logo & immediate catalog' },
 ]
 
 function createBlankDraft(params: URLSearchParams): BrandStore {
@@ -78,20 +130,31 @@ function createBlankDraft(params: URLSearchParams): BrandStore {
     name,
     tagline: params.get('tagline') || '',
     bio: params.get('bio') || '',
+    manifesto: '',
     location: params.get('location') || '',
     instagramHandle: params.get('ig') || '',
+    tiktokHandle: '',
+    websiteUrl: '',
     whatsappNumber: params.get('wa') || '',
+    ownerEmail: params.get('email') || '',
     logoUrl: '',
     bannerUrl: '',
+    lookbookImages: [],
     supplierId: '',
     primaryColor: '#111827',
     accentColor: '#C89B3C',
-    surfaceTone: 'white',
+    surfaceTone: 'warm-ivory',
     typographyStyle: 'editorial-serif',
     uniquenessMotif: 'gold-hairline-strips',
     ribbonText: '',
     heroLayout: 'split-editorial',
     cardStyle: 'tall-fashion',
+    cardBgColor: '#FFFFFF',
+    imageWellColor: '#F4F4F5',
+    cardRadius: 'soft',
+    showLogoInCardWell: true,
+    logoWellPosition: 'bottom-center',
+    brandHighlights: ['Authentic Quality Checked', 'Fast Lagos & Nationwide Delivery', 'Secure Shop Noma Checkout'],
     featuredProductIds: [],
     status: 'live',
     createdAt: '',
@@ -175,13 +238,25 @@ export const BrandStoresPage: React.FC = () => {
   if (editing) {
     const previewSurface = getBrandSurfaceClasses(editing.surfaceTone)
     const previewHeadingStyle = getBrandHeadingStyle(editing.typographyStyle)
+    const previewRadius = getBrandCardRadiusClass(editing.cardRadius)
+    const isArched = editing.uniquenessMotif === 'botanical-arch-frame'
+    const logoPosClass =
+      editing.logoWellPosition === 'bottom-left'
+        ? 'left-2 justify-start'
+        : editing.logoWellPosition === 'bottom-right'
+          ? 'right-2 justify-end'
+          : 'inset-x-0 justify-center'
 
     return (
       <div className="space-y-6 pb-16">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <AdminTitle
-            title={editing.createdAt ? `Edit Storefront: ${editing.name}` : 'Create Brand Storefront'}
-            detail="Configure the vendor’s open styling, signature uniqueness motif, and product links in 2 minutes."
+            title={
+              editing.createdAt
+                ? `Brand Creative Studio: ${editing.name}`
+                : 'Brand Storefront Creative Studio'
+            }
+            detail="Craft a bespoke online home for this vendor — colors, typography, uniqueness motifs, colored product cards with inner-well brand logo, and Vendor Portal access."
           />
           <button
             type="button"
@@ -193,15 +268,15 @@ export const BrandStoresPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* Left 7 Cols: Configuration Form */}
+          {/* Left 7 Cols: Deep Creative Studio Form */}
           <form
             onSubmit={handleSave}
-            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-7"
+            className="space-y-7 rounded-2xl border border-slate-200 bg-white p-6 lg:col-span-7"
           >
-            {/* Brand Identity */}
+            {/* 1. Identity & Portal Owner */}
             <div className="space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                1. Brand Identity &amp; Link
+                1. Brand Identity, Story &amp; Vendor Portal Access
               </h2>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -230,7 +305,7 @@ export const BrandStoresPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Storefront Slug *
+                    Storefront URL *
                   </label>
                   <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 focus-within:border-[#1049EB]">
                     <span className="bg-[#F4F4F5] px-2.5 py-2.5 text-xs text-slate-500">/store/</span>
@@ -251,41 +326,74 @@ export const BrandStoresPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Tagline</label>
-                <input
-                  type="text"
-                  value={editing.tagline}
-                  onChange={(e) =>
-                    setEditing((prev) => (prev ? { ...prev, tagline: e.target.value } : prev))
-                  }
-                  placeholder="Luxury Nigerian fragrances & everyday elegance"
-                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm focus:border-[#1049EB] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Vendor Portal Login Email
+                  </label>
+                  <input
+                    type="email"
+                    value={editing.ownerEmail || ''}
+                    onChange={(e) =>
+                      setEditing((prev) => (prev ? { ...prev, ownerEmail: e.target.value } : prev))
+                    }
+                    placeholder="vendor@brand.com (grants /vendor access)"
+                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">Tagline</label>
+                  <input
+                    type="text"
+                    value={editing.tagline}
+                    onChange={(e) =>
+                      setEditing((prev) => (prev ? { ...prev, tagline: e.target.value } : prev))
+                    }
+                    placeholder="Luxury Nigerian fragrances & everyday elegance"
+                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Brand Bio</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Short Bio (Shown in Hero)
+                </label>
                 <textarea
                   rows={2}
                   value={editing.bio}
                   onChange={(e) =>
                     setEditing((prev) => (prev ? { ...prev, bio: e.target.value } : prev))
                   }
-                  placeholder="Short brand story shown on their storefront..."
-                  className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-[#1049EB] focus:outline-none"
+                  placeholder="Introduce the brand to shoppers..."
+                  className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-[#1049EB] focus:outline-none"
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Brand Manifesto / Quote (Optional Editorial Footer Block)
+                </label>
+                <input
+                  type="text"
+                  value={editing.manifesto || ''}
+                  onChange={(e) =>
+                    setEditing((prev) => (prev ? { ...prev, manifesto: e.target.value } : prev))
+                  }
+                  placeholder="e.g. Crafted in Lagos for women who command every room they walk into."
+                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <input
                   type="text"
                   value={editing.location || ''}
                   onChange={(e) =>
                     setEditing((prev) => (prev ? { ...prev, location: e.target.value } : prev))
                   }
-                  placeholder="Location (e.g. Lekki, Lagos)"
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                  placeholder="City (Lekki, Lagos)"
+                  className="h-9 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -296,7 +404,16 @@ export const BrandStoresPage: React.FC = () => {
                     )
                   }
                   placeholder="Instagram (@handle)"
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                  className="h-9 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={editing.tiktokHandle || ''}
+                  onChange={(e) =>
+                    setEditing((prev) => (prev ? { ...prev, tiktokHandle: e.target.value } : prev))
+                  }
+                  placeholder="TikTok (@handle)"
+                  className="h-9 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -306,15 +423,40 @@ export const BrandStoresPage: React.FC = () => {
                       prev ? { ...prev, whatsappNumber: e.target.value } : prev,
                     )
                   }
-                  placeholder="WhatsApp (optional)"
-                  className="h-10 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                  placeholder="WhatsApp Number"
+                  className="h-9 rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
                 />
+              </div>
+
+              {/* 3 Custom Brand Promises */}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Brand Promise Strip (3 Short Highlights)
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {[0, 1, 2].map((idx) => (
+                    <input
+                      key={idx}
+                      type="text"
+                      value={(editing.brandHighlights || [])[idx] || ''}
+                      onChange={(e) => {
+                        const next = [...(editing.brandHighlights || ['', '', ''])]
+                        next[idx] = e.target.value
+                        setEditing((prev) => (prev ? { ...prev, brandHighlights: next } : prev))
+                      }}
+                      placeholder={`Highlight #${idx + 1}`}
+                      className="h-9 rounded-lg border border-slate-200 px-2.5 text-xs focus:border-[#1049EB] focus:outline-none"
+                    />
+                  ))}
+                </div>
               </div>
 
               {/* Logo & Banner Upload */}
               <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 p-3.5">
-                  <span className="block text-xs font-semibold text-slate-700">Brand Logo</span>
+                  <span className="block text-xs font-semibold text-slate-700">
+                    Brand Logo (Also appears inside Product Cards!)
+                  </span>
                   <div className="mt-2 flex items-center gap-3">
                     {editing.logoUrl ? (
                       <img
@@ -361,19 +503,19 @@ export const BrandStoresPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Open Styling & Uniqueness Variable */}
-            <div className="space-y-4 border-t border-slate-200 pt-5">
+            {/* 2. Open Styling: Colors, 8 Surface Tones & 6 Typography Styles */}
+            <div className="space-y-5 border-t border-slate-200 pt-6">
               <div className="flex items-center gap-2">
                 <Palette size={16} className="text-[#1049EB]" />
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                  2. Open Styling &amp; Brand Uniqueness
+                  2. Palette, Surface Atmosphere &amp; Typography
                 </h2>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Primary Color
+                    Primary Brand Color
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -394,14 +536,14 @@ export const BrandStoresPage: React.FC = () => {
                           prev ? { ...prev, primaryColor: e.target.value } : prev,
                         )
                       }
-                      className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-xs"
+                      className="h-9 w-full rounded-lg border border-slate-200 px-2.5 font-mono text-xs"
                     />
                   </div>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Accent Color
+                    Signature Accent Color
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -422,118 +564,210 @@ export const BrandStoresPage: React.FC = () => {
                           prev ? { ...prev, accentColor: e.target.value } : prev,
                         )
                       }
-                      className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-xs"
+                      className="h-9 w-full rounded-lg border border-slate-200 px-2.5 font-mono text-xs"
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Surface Tone
-                  </label>
-                  <select
-                    value={editing.surfaceTone}
-                    onChange={(e) =>
-                      setEditing((prev) =>
-                        prev ? { ...prev, surfaceTone: e.target.value as BrandSurfaceTone } : prev,
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"
-                  >
-                    <option value="white">Crisp White</option>
-                    <option value="warm-ivory">Warm Ivory</option>
-                    <option value="noir-dark">Noir Dark</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Typography
-                  </label>
-                  <select
-                    value={editing.typographyStyle}
-                    onChange={(e) =>
-                      setEditing((prev) =>
-                        prev
-                          ? { ...prev, typographyStyle: e.target.value as BrandTypographyStyle }
-                          : prev,
-                      )
-                    }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"
-                  >
-                    <option value="modern-sans">Modern Sans</option>
-                    <option value="editorial-serif">Editorial Serif</option>
-                    <option value="bold-display">Bold Display</option>
-                  </select>
                 </div>
               </div>
 
-              {/* Signature Uniqueness Motif */}
+              {/* 8 Surface Tones Visual Swatch Picker */}
               <div>
-                <div className="mb-2 flex items-center gap-1.5">
-                  <Sparkle size={14} weight="fill" className="text-[#FEB719]" />
-                  <span className="text-xs font-semibold text-slate-700">
-                    Signature Brand Uniqueness Motif
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {UNIQUENESS_MOTIFS.map((m) => (
+                <span className="mb-2 block text-xs font-semibold text-slate-700">
+                  Storefront Surface Atmosphere (8 Tones)
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {SURFACE_TONES.map((tone) => (
                     <button
-                      key={m.value}
+                      key={tone.value}
                       type="button"
                       onClick={() =>
-                        setEditing((prev) =>
-                          prev ? { ...prev, uniquenessMotif: m.value } : prev,
-                        )
+                        setEditing((prev) => (prev ? { ...prev, surfaceTone: tone.value } : prev))
                       }
-                      className={`rounded-xl border p-3 text-left transition-colors ${
-                        editing.uniquenessMotif === m.value
+                      className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition-colors ${
+                        editing.surfaceTone === tone.value
                           ? 'border-[#1049EB] ring-1 ring-[#1049EB]'
                           : 'border-slate-200 hover:border-slate-400'
                       }`}
                     >
-                      <p className="text-xs font-bold text-slate-950">{m.label}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">{m.hint}</p>
+                      <span
+                        className="h-5 w-5 shrink-0 rounded-full border border-slate-300"
+                        style={{ backgroundColor: tone.swatch }}
+                      />
+                      <span className="truncate text-[11px]">{tone.label}</span>
                     </button>
                   ))}
                 </div>
-
-                {editing.uniquenessMotif === 'signature-ribbon-bar' ? (
-                  <input
-                    type="text"
-                    value={editing.ribbonText || ''}
-                    onChange={(e) =>
-                      setEditing((prev) => (prev ? { ...prev, ribbonText: e.target.value } : prev))
-                    }
-                    placeholder="Custom ribbon text (e.g. Complimentary Lagos Delivery on Orders Above ₦80,000)"
-                    className="mt-3 h-10 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
-                  />
-                ) : null}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Hero Layout Template
-                  </label>
-                  <select
-                    value={editing.heroLayout}
-                    onChange={(e) =>
+              {/* 6 Typography Pairings */}
+              <div>
+                <span className="mb-2 block text-xs font-semibold text-slate-700">
+                  Typography Character (6 Editorial Styles)
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {TYPOGRAPHY_STYLES.map((typo) => (
+                    <button
+                      key={typo.value}
+                      type="button"
+                      onClick={() =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, typographyStyle: typo.value } : prev,
+                        )
+                      }
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        editing.typographyStyle === typo.value
+                          ? 'border-[#1049EB] ring-1 ring-[#1049EB]'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <p
+                        className="truncate text-sm font-bold text-slate-950"
+                        style={getBrandHeadingStyle(typo.value)}
+                      >
+                        {typo.label}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-slate-500">{typo.sample}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Signature Uniqueness Motifs (10 Options) & Hero Layouts (6 Options) */}
+            <div className="space-y-5 border-t border-slate-200 pt-6">
+              <div className="flex items-center gap-2">
+                <Sparkle size={16} weight="fill" className="text-[#FEB719]" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                  3. Signature Brand Uniqueness Motifs (10) &amp; Hero Layout (6)
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {UNIQUENESS_MOTIFS.map((m) => (
+                  <button
+                    key={m.value}
+                    type="button"
+                    onClick={() =>
                       setEditing((prev) =>
-                        prev ? { ...prev, heroLayout: e.target.value as BrandHeroLayout } : prev,
+                        prev ? { ...prev, uniquenessMotif: m.value } : prev,
                       )
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                    className={`rounded-xl border p-3 text-left transition-colors ${
+                      editing.uniquenessMotif === m.value
+                        ? 'border-[#1049EB] ring-1 ring-[#1049EB]'
+                        : 'border-slate-200 hover:border-slate-400'
+                    }`}
                   >
-                    <option value="split-editorial">Split Editorial (Logo + Showcase)</option>
-                    <option value="full-bleed-banner">Full-Bleed Banner Hero</option>
-                    <option value="minimal-boutique">Minimal Boutique Centered</option>
-                  </select>
+                    <p className="text-xs font-bold text-slate-950">{m.label}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">{m.hint}</p>
+                  </button>
+                ))}
+              </div>
+
+              {editing.uniquenessMotif === 'signature-ribbon-bar' ? (
+                <input
+                  type="text"
+                  value={editing.ribbonText || ''}
+                  onChange={(e) =>
+                    setEditing((prev) => (prev ? { ...prev, ribbonText: e.target.value } : prev))
+                  }
+                  placeholder="Custom announcement ribbon text..."
+                  className="h-10 w-full rounded-xl border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
+                />
+              ) : null}
+
+              <div>
+                <span className="mb-2 block text-xs font-semibold text-slate-700">
+                  Hero Layout Template (6 Layouts)
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {HERO_LAYOUTS.map((h) => (
+                    <button
+                      key={h.value}
+                      type="button"
+                      onClick={() =>
+                        setEditing((prev) => (prev ? { ...prev, heroLayout: h.value } : prev))
+                      }
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        editing.heroLayout === h.value
+                          ? 'border-[#1049EB] ring-1 ring-[#1049EB]'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <p className="text-xs font-bold text-slate-950">{h.label}</p>
+                      <p className="mt-0.5 text-[10px] text-slate-500">{h.hint}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Deep Product Card Styling (Colored Cards + Inner-Well Brand Logo!) */}
+            <div className="space-y-4 border-t border-slate-200 pt-6">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                4. Product Card Designer (Custom Card Color &amp; Inner Brand Logo)
+              </h2>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Card Surface Color
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={editing.cardBgColor || '#FFFFFF'}
+                      onChange={(e) =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, cardBgColor: e.target.value } : prev,
+                        )
+                      }
+                      className="h-9 w-9 cursor-pointer rounded border border-slate-200"
+                    />
+                    <input
+                      type="text"
+                      value={editing.cardBgColor || '#FFFFFF'}
+                      onChange={(e) =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, cardBgColor: e.target.value } : prev,
+                        )
+                      }
+                      className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-[11px]"
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Product Card Template
+                    Inner Image Well Color
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={editing.imageWellColor || '#F4F4F5'}
+                      onChange={(e) =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, imageWellColor: e.target.value } : prev,
+                        )
+                      }
+                      className="h-9 w-9 cursor-pointer rounded border border-slate-200"
+                    />
+                    <input
+                      type="text"
+                      value={editing.imageWellColor || '#F4F4F5'}
+                      onChange={(e) =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, imageWellColor: e.target.value } : prev,
+                        )
+                      }
+                      className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-[11px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Card Ratio
                   </label>
                   <select
                     value={editing.cardStyle}
@@ -542,26 +776,80 @@ export const BrandStoresPage: React.FC = () => {
                         prev ? { ...prev, cardStyle: e.target.value as BrandCardStyle } : prev,
                       )
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"
                   >
-                    <option value="clean-square">Clean Square (1:1)</option>
-                    <option value="tall-fashion">Tall Fashion Portrait (3:4)</option>
-                    <option value="minimal-borderless">Minimal Borderless Gallery</option>
+                    <option value="clean-square">Square (1:1)</option>
+                    <option value="editorial-4-5">Editorial (4:5)</option>
+                    <option value="tall-fashion">Tall Fashion (3:4)</option>
+                    <option value="minimal-borderless">Borderless</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    Corner Style
+                  </label>
+                  <select
+                    value={editing.cardRadius || 'soft'}
+                    onChange={(e) =>
+                      setEditing((prev) =>
+                        prev ? { ...prev, cardRadius: e.target.value as BrandCardRadius } : prev,
+                      )
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"
+                  >
+                    <option value="sharp">Sharp Editorial</option>
+                    <option value="soft">Soft Rounded</option>
+                    <option value="pill-luxury">Pill Luxury</option>
                   </select>
                 </div>
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 p-3.5">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={editing.showLogoInCardWell !== false}
+                    onChange={(e) =>
+                      setEditing((prev) =>
+                        prev ? { ...prev, showLogoInCardWell: e.target.checked } : prev,
+                      )
+                    }
+                    className="h-4 w-4 accent-[#1049EB]"
+                  />
+                  <span>Show Brand Logo inside bottom of Product Image Square</span>
+                </label>
+
+                {editing.showLogoInCardWell !== false ? (
+                  <select
+                    value={editing.logoWellPosition || 'bottom-center'}
+                    onChange={(e) =>
+                      setEditing((prev) =>
+                        prev
+                          ? { ...prev, logoWellPosition: e.target.value as BrandLogoWellPosition }
+                          : prev,
+                      )
+                    }
+                    className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                  >
+                    <option value="bottom-center">Bottom Center</option>
+                    <option value="bottom-left">Bottom Left</option>
+                    <option value="bottom-right">Bottom Right</option>
+                  </select>
+                ) : null}
+              </div>
             </div>
 
-            {/* Product Linking */}
-            <div className="space-y-3 border-t border-slate-200 pt-5">
+            {/* 5. Product Linking & Status */}
+            <div className="space-y-3 border-t border-slate-200 pt-6">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                3. Link Products to This Storefront
+                5. Link Products &amp; Publish Status
               </h2>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-                    Auto-Link All Products from Supplier
+                    Auto-Link Supplier
                   </label>
                   <select
                     value={editing.supplierId || ''}
@@ -572,7 +860,7 @@ export const BrandStoresPage: React.FC = () => {
                     }
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
                   >
-                    <option value="">None (pick manually or match brand name)</option>
+                    <option value="">None (pick manually or via Vendor Portal)</option>
                     {suppliers.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -611,7 +899,7 @@ export const BrandStoresPage: React.FC = () => {
                   placeholder="Search catalog to attach products..."
                   className="mb-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs focus:border-[#1049EB] focus:outline-none"
                 />
-                <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
                   {filteredProducts.map((p) => {
                     const checked = (editing.featuredProductIds || []).includes(p.id)
                     return (
@@ -663,10 +951,10 @@ export const BrandStoresPage: React.FC = () => {
             </div>
           </form>
 
-          {/* Right 5 Cols: Real-Time Live Miniature Preview */}
+          {/* Right 5 Cols: Rich Live Storefront & Inner-Well Logo Card Preview */}
           <aside className="lg:sticky lg:top-20 lg:col-span-5 lg:self-start">
             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Live Storefront Preview
+              Live Storefront &amp; Card Preview
             </p>
             <div
               className={`overflow-hidden rounded-2xl border border-slate-200 shadow-sm ${previewSurface.pageBg}`}
@@ -707,29 +995,62 @@ export const BrandStoresPage: React.FC = () => {
                   {editing.tagline || 'Your brand tagline appears right here.'}
                 </p>
 
-                {/* Sample Mini Product Card */}
+                {/* Live Mini Product Cards showing Custom Card Color + Inner-Well Brand Logo */}
                 <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
                   {[1, 2].map((n) => (
                     <div
                       key={n}
-                      className={`rounded-xl border p-2.5 ${previewSurface.cardBg} ${previewSurface.borderHairline}`}
-                      style={
-                        editing.uniquenessMotif === 'gold-hairline-strips' ||
-                        editing.uniquenessMotif === 'atelier-framed-cards'
-                          ? { borderColor: `${editing.accentColor}66` }
-                          : undefined
-                      }
+                      className={`border p-2.5 ${previewRadius.outer} ${previewSurface.borderHairline}`}
+                      style={{
+                        backgroundColor: editing.cardBgColor || undefined,
+                        borderColor:
+                          editing.uniquenessMotif === 'gold-hairline-strips' ||
+                          editing.uniquenessMotif === 'atelier-framed-cards' ||
+                          editing.uniquenessMotif === 'corner-crest-brackets'
+                            ? `${editing.accentColor}77`
+                            : undefined,
+                      }}
                     >
                       <div
-                        className={`w-full rounded-lg bg-[#F4F4F5] ${
-                          editing.cardStyle === 'tall-fashion' ? 'aspect-[3/4]' : 'aspect-square'
+                        className={`relative w-full overflow-hidden ${
+                          isArched ? 'rounded-t-[999px] rounded-b-lg' : previewRadius.inner
+                        } ${
+                          editing.cardStyle === 'tall-fashion'
+                            ? 'aspect-[3/4]'
+                            : editing.cardStyle === 'editorial-4-5'
+                              ? 'aspect-[4/5]'
+                              : 'aspect-square'
                         }`}
-                      />
-                      <p className="mt-2 truncate text-[11px] font-semibold">
+                        style={{ backgroundColor: editing.imageWellColor || '#F4F4F5' }}
+                      >
+                        {editing.showLogoInCardWell !== false ? (
+                          <div
+                            className={`absolute bottom-1.5 flex items-center px-1.5 ${logoPosClass}`}
+                          >
+                            {editing.logoUrl ? (
+                              <img
+                                src={editing.logoUrl}
+                                alt="Brand"
+                                className="h-4 max-w-[68px] object-contain opacity-90"
+                              />
+                            ) : (
+                              <span
+                                className="text-[8px] font-extrabold uppercase tracking-[0.14em] opacity-75"
+                                style={{ color: editing.primaryColor }}
+                              >
+                                {editing.name || 'BRAND'}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
+                      <p className="mt-2 truncate text-[11px] font-semibold text-slate-900">
                         Signature Piece #{n}
                       </p>
                       <div className="mt-1.5 flex items-center justify-between">
-                        <span className="text-xs font-bold tabular-nums">₦45,000</span>
+                        <span className="text-xs font-bold tabular-nums text-slate-900">
+                          ₦45,000
+                        </span>
                         <span
                           className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white"
                           style={{ backgroundColor: editing.primaryColor }}
@@ -752,7 +1073,7 @@ export const BrandStoresPage: React.FC = () => {
     <div className="space-y-6 pb-16">
       <AdminTitle
         title="Brand Storefronts"
-        detail="Create and manage dedicated, uniquely styled online homes (/store/brand) for approved Shop Noma brands."
+        detail="Create and manage bespoke, uniquely styled online homes (/store/brand) and Vendor Portal access for Shop Noma brands."
         action={
           <button
             type="button"
@@ -771,7 +1092,7 @@ export const BrandStoresPage: React.FC = () => {
           <p className="mt-3 text-sm font-bold text-slate-900">No brand storefronts yet</p>
           <p className="mt-1 text-xs text-slate-500">
             Click &ldquo;New Brand Storefront&rdquo; above or approve a brand in Vendor Applications
-            to launch their custom storefront in 2 minutes.
+            to launch their custom storefront.
           </p>
         </div>
       ) : (
@@ -831,6 +1152,9 @@ export const BrandStoresPage: React.FC = () => {
                       title="Accent Color"
                     />
                     <span className="capitalize">{store.uniquenessMotif.replace(/-/g, ' ')}</span>
+                    {store.ownerEmail ? (
+                      <span className="truncate text-slate-400">· {store.ownerEmail}</span>
+                    ) : null}
                   </div>
                 </div>
               </div>
