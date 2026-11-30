@@ -12,6 +12,7 @@ export interface BrandThemeTokens {
   logoUrl?: string
   primaryColor: string
   accentColor: string
+  motifColor: string
   surfaceTone: BrandSurfaceTone
   typographyStyle: BrandTypographyStyle
   uniquenessMotif: BrandStore['uniquenessMotif']
@@ -22,6 +23,193 @@ export interface BrandThemeTokens {
   showLogoInCardWell?: boolean
   logoWellPosition?: BrandLogoWellPosition
   brandSlug?: string
+}
+
+export interface BrandTypographyMeta {
+  id: BrandTypographyStyle
+  label: string
+  category: 'Serif & Luxury' | 'Minimal & Geometric' | 'Editorial & Display'
+  fontName: string
+  vibe: string
+  googleFontQuery?: string
+  css: React.CSSProperties
+}
+
+export const BRAND_TYPOGRAPHY_OPTIONS: BrandTypographyMeta[] = [
+  {
+    id: 'modern-sans',
+    label: 'Modern Sans',
+    category: 'Minimal & Geometric',
+    fontName: 'Plus Jakarta Sans',
+    vibe: 'Crisp contemporary boutique',
+    css: { fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif', letterSpacing: '-0.02em', fontWeight: 700 },
+  },
+  {
+    id: 'outfit-minimal',
+    label: 'Outfit Minimal',
+    category: 'Minimal & Geometric',
+    fontName: 'Outfit',
+    vibe: 'Pure architectural minimalism',
+    googleFontQuery: 'Outfit:wght@400;600;700',
+    css: { fontFamily: '"Outfit", sans-serif', letterSpacing: '-0.015em', fontWeight: 600 },
+  },
+  {
+    id: 'space-architect',
+    label: 'Space Architect',
+    category: 'Minimal & Geometric',
+    fontName: 'Space Grotesk',
+    vibe: 'Gallery & design studio',
+    googleFontQuery: 'Space+Grotesk:wght@500;700',
+    css: { fontFamily: '"Space Grotesk", sans-serif', letterSpacing: '-0.03em', fontWeight: 700 },
+  },
+  {
+    id: 'mono-archive',
+    label: 'Archive Mono',
+    category: 'Minimal & Geometric',
+    fontName: 'JetBrains Mono',
+    vibe: 'Minimalist capsule & archive',
+    css: { fontFamily: '"JetBrains Mono", monospace', letterSpacing: '0.04em', textTransform: 'uppercase', fontWeight: 600 },
+  },
+  {
+    id: 'editorial-serif',
+    label: 'Playfair Editorial',
+    category: 'Serif & Luxury',
+    fontName: 'Playfair Display',
+    vibe: 'High-fashion Vogue editorial',
+    googleFontQuery: 'Playfair+Display:ital,wght@0,500;0,700;1,500',
+    css: { fontFamily: '"Playfair Display", Georgia, serif', letterSpacing: '-0.015em', fontWeight: 600 },
+  },
+  {
+    id: 'cormorant-couture',
+    label: 'Cormorant Couture',
+    category: 'Serif & Luxury',
+    fontName: 'Cormorant Garamond',
+    vibe: 'Parisian couture & fine silk',
+    googleFontQuery: 'Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500',
+    css: { fontFamily: '"Cormorant Garamond", Georgia, serif', letterSpacing: '0.01em', fontWeight: 600 },
+  },
+  {
+    id: 'bodoni-runway',
+    label: 'Bodoni Runway',
+    category: 'Serif & Luxury',
+    fontName: 'Bodoni Moda',
+    vibe: 'Sharp high-contrast luxury',
+    googleFontQuery: 'Bodoni+Moda:opsz,wght@6..96,500;6..96,700',
+    css: { fontFamily: '"Bodoni Moda", Georgia, serif', letterSpacing: '-0.02em', fontWeight: 600 },
+  },
+  {
+    id: 'cinzel-imperial',
+    label: 'Cinzel Imperial',
+    category: 'Serif & Luxury',
+    fontName: 'Cinzel',
+    vibe: 'Engraved fragrance & jewelry',
+    googleFontQuery: 'Cinzel:wght@500;600;700',
+    css: { fontFamily: '"Cinzel", Georgia, serif', letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 600 },
+  },
+  {
+    id: 'prata-luxe',
+    label: 'Prata Luxe',
+    category: 'Serif & Luxury',
+    fontName: 'Prata',
+    vibe: 'Refined skincare & beauty',
+    googleFontQuery: 'Prata',
+    css: { fontFamily: '"Prata", Georgia, serif', letterSpacing: '-0.01em', fontWeight: 400 },
+  },
+  {
+    id: 'dm-serif-atelier',
+    label: 'DM Serif Atelier',
+    category: 'Serif & Luxury',
+    fontName: 'DM Serif Display',
+    vibe: 'Warm modern Nigerian luxury',
+    googleFontQuery: 'DM+Serif+Display:ital@0;1',
+    css: { fontFamily: '"DM Serif Display", Georgia, serif', letterSpacing: '-0.01em', fontWeight: 400 },
+  },
+  {
+    id: 'classic-monogram',
+    label: 'Baskerville Italic',
+    category: 'Serif & Luxury',
+    fontName: 'Libre Baskerville',
+    vibe: 'Timeless heritage atelier',
+    googleFontQuery: 'Libre+Baskerville:ital,wght@0,400;0,700;1,400',
+    css: { fontFamily: '"Libre Baskerville", Georgia, serif', fontStyle: 'italic', letterSpacing: '-0.01em', fontWeight: 400 },
+  },
+  {
+    id: 'soft-humanist',
+    label: 'Lora Artisan',
+    category: 'Serif & Luxury',
+    fontName: 'Lora',
+    vibe: 'Warm botanical & handcrafted',
+    googleFontQuery: 'Lora:ital,wght@0,500;0,700;1,500',
+    css: { fontFamily: '"Lora", Georgia, serif', letterSpacing: '-0.005em', fontWeight: 600 },
+  },
+  {
+    id: 'luxury-tracked',
+    label: 'Montserrat Wide',
+    category: 'Editorial & Display',
+    fontName: 'Montserrat',
+    vibe: 'Spaced luxury fashion house',
+    googleFontQuery: 'Montserrat:wght@500;600;700',
+    css: { fontFamily: '"Montserrat", sans-serif', letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 600 },
+  },
+  {
+    id: 'syne-avantgarde',
+    label: 'Syne Avant-Garde',
+    category: 'Editorial & Display',
+    fontName: 'Syne',
+    vibe: 'Art house & creative label',
+    googleFontQuery: 'Syne:wght@600;700;800',
+    css: { fontFamily: '"Syne", sans-serif', letterSpacing: '-0.03em', fontWeight: 700 },
+  },
+  {
+    id: 'oswald-editorial',
+    label: 'Oswald Tall',
+    category: 'Editorial & Display',
+    fontName: 'Oswald',
+    vibe: 'Tall condensed lookbook',
+    googleFontQuery: 'Oswald:wght@500;600;700',
+    css: { fontFamily: '"Oswald", sans-serif', letterSpacing: '0.04em', textTransform: 'uppercase', fontWeight: 600 },
+  },
+  {
+    id: 'bold-display',
+    label: 'Bebas Runway Drop',
+    category: 'Editorial & Display',
+    fontName: 'Bebas Neue',
+    vibe: 'Bold streetwear & footwear',
+    googleFontQuery: 'Bebas+Neue',
+    css: { fontFamily: '"Bebas Neue", sans-serif', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 400 },
+  },
+]
+
+const loadedFontIds = new Set<string>()
+
+export function loadBrandFont(style: BrandTypographyStyle): void {
+  if (typeof document === 'undefined') return
+  const meta = BRAND_TYPOGRAPHY_OPTIONS.find((item) => item.id === style)
+  if (!meta?.googleFontQuery || loadedFontIds.has(meta.id)) return
+  loadedFontIds.add(meta.id)
+  const linkId = `noma-brand-font-${meta.id}`
+  if (document.getElementById(linkId)) return
+  const link = document.createElement('link')
+  link.id = linkId
+  link.rel = 'stylesheet'
+  link.href = `https://fonts.googleapis.com/css2?family=${meta.googleFontQuery}&display=swap`
+  document.head.appendChild(link)
+}
+
+export function loadAllBrandFonts(): void {
+  if (typeof document === 'undefined') return
+  const linkId = 'noma-brand-fonts-studio-bundle'
+  if (document.getElementById(linkId)) return
+  const queries = BRAND_TYPOGRAPHY_OPTIONS.map((o) => o.googleFontQuery).filter(Boolean)
+  if (queries.length === 0) return
+  const link = document.createElement('link')
+  link.id = linkId
+  link.rel = 'stylesheet'
+  link.href = `https://fonts.googleapis.com/css2?${queries.map((q) => `family=${q}`).join('&')}&display=swap`
+  document.head.appendChild(link)
+  BRAND_TYPOGRAPHY_OPTIONS.forEach((o) => {
+    if (o.googleFontQuery) loadedFontIds.add(o.id)
+  })
 }
 
 export function isDarkSurfaceTone(tone: BrandSurfaceTone): boolean {
@@ -113,29 +301,8 @@ export function getBrandSurfaceClasses(tone: BrandSurfaceTone): {
 }
 
 export function getBrandHeadingStyle(style: BrandTypographyStyle): React.CSSProperties {
-  switch (style) {
-    case 'editorial-serif':
-      return { fontFamily: 'Georgia, "Times New Roman", serif', letterSpacing: '-0.015em' }
-    case 'bold-display':
-      return { letterSpacing: '-0.04em', textTransform: 'uppercase', fontWeight: 900 }
-    case 'luxury-tracked':
-      return {
-        fontFamily: 'Georgia, "Times New Roman", serif',
-        letterSpacing: '0.14em',
-        textTransform: 'uppercase',
-        fontWeight: 600,
-      }
-    case 'soft-humanist':
-      return { letterSpacing: '-0.01em', fontWeight: 700 }
-    case 'classic-monogram':
-      return {
-        fontFamily: 'Georgia, "Times New Roman", serif',
-        fontStyle: 'italic',
-        letterSpacing: '-0.01em',
-      }
-    default:
-      return {}
-  }
+  const found = BRAND_TYPOGRAPHY_OPTIONS.find((item) => item.id === style)
+  return found ? found.css : {}
 }
 
 export function getBrandCardRadiusClass(radius?: BrandCardRadius): {
@@ -160,6 +327,7 @@ export function buildBrandThemeTokens(store: BrandStore): BrandThemeTokens {
     logoUrl: store.logoUrl,
     primaryColor: store.primaryColor || '#111827',
     accentColor: store.accentColor || '#C89B3C',
+    motifColor: store.motifColor || store.accentColor || '#C89B3C',
     surfaceTone: store.surfaceTone,
     typographyStyle: store.typographyStyle,
     uniquenessMotif: store.uniquenessMotif,

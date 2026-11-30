@@ -22,7 +22,7 @@ interface ProductCardProps {
   brandTheme?: BrandThemeTokens
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product, index, brandTheme }) => {
   const [added, setAdded] = useState(false)
   const prefersReducedMotion = useReducedMotion()
   const navigate = useNavigate()
@@ -58,10 +58,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
   const isTallFashion = brandTheme?.cardStyle === 'tall-fashion'
   const isEditorial45 = brandTheme?.cardStyle === 'editorial-4-5'
   const isArched = brandTheme?.uniquenessMotif === 'botanical-arch-frame'
+  const isPassepartout = brandTheme?.uniquenessMotif === 'gallery-passepartout'
+  const isFloatingInset = brandTheme?.uniquenessMotif === 'floating-border-inset'
+  const isLinenStitch = brandTheme?.uniquenessMotif === 'linen-divider-stitch'
+  const showIndexNumber =
+    brandTheme?.uniquenessMotif === 'editorial-index-numbers' && typeof index === 'number'
+  const motifStroke = brandTheme?.motifColor || brandTheme?.accentColor
   const hasAtelierFrame =
     brandTheme?.uniquenessMotif === 'atelier-framed-cards' ||
+    brandTheme?.uniquenessMotif === 'gallery-passepartout' ||
+    brandTheme?.uniquenessMotif === 'floating-border-inset' ||
+    brandTheme?.uniquenessMotif === 'minimal-hairline-grid' ||
     brandTheme?.uniquenessMotif === 'gold-hairline-strips' ||
-    brandTheme?.uniquenessMotif === 'corner-crest-brackets'
+    brandTheme?.uniquenessMotif === 'headline-strips' ||
+    brandTheme?.uniquenessMotif === 'corner-crest-brackets' ||
+    brandTheme?.uniquenessMotif === 'linen-divider-stitch'
   const radiusClasses = getBrandCardRadiusClass(brandTheme?.cardRadius)
   const showInnerLogo = Boolean(
     brandTheme &&
@@ -105,8 +116,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
       transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
       style={{
         ...(brandTheme?.cardBgColor ? { backgroundColor: brandTheme.cardBgColor } : {}),
-        ...(hasAtelierFrame && brandTheme?.accentColor
-          ? { borderColor: `${brandTheme.accentColor}66` }
+        ...(hasAtelierFrame && motifStroke
+          ? {
+              borderColor: `${motifStroke}70`,
+              ...(isLinenStitch ? { borderStyle: 'dashed' } : {}),
+            }
           : {}),
       }}
       className={`group relative flex h-full flex-col justify-between transition-[border-color,box-shadow] duration-200 ${
@@ -117,18 +131,36 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, brandTheme })
             : `${radiusClasses.outer} border border-slate-200/70 bg-white p-3 hover:border-slate-300 hover:shadow-md sm:p-4`
       }`}
     >
+      {isFloatingInset && motifStroke ? (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-1.5 border opacity-35 ${radiusClasses.inner}`}
+          style={{ borderColor: motifStroke }}
+        />
+      ) : null}
       <div>
         {/* Soft Rounded Product Image Well (Supports custom color + inner brand logo at bottom) */}
         <div
-          style={
-            brandTheme?.imageWellColor ? { backgroundColor: brandTheme.imageWellColor } : undefined
-          }
+          style={{
+            ...(brandTheme?.imageWellColor ? { backgroundColor: brandTheme.imageWellColor } : {}),
+            ...(isPassepartout && motifStroke
+              ? { boxShadow: `inset 0 0 0 1px ${motifStroke}55` }
+              : {}),
+          }}
           className={`relative w-full overflow-hidden ${
             isArched ? 'rounded-t-[999px] rounded-b-xl' : radiusClasses.inner
           } ${
             isTallFashion ? 'aspect-[3/4]' : isEditorial45 ? 'aspect-[4/5]' : 'aspect-square'
           } ${isDarkBrand ? 'bg-white/95' : 'bg-[#F4F4F5]'}`}
         >
+          {showIndexNumber ? (
+            <span
+              className="pointer-events-none absolute left-2.5 top-2 z-10 font-mono text-[10px] font-semibold tracking-widest opacity-65"
+              style={{ color: motifStroke || '#111827' }}
+            >
+              {String((index ?? 0) + 1).padStart(2, '0')}
+            </span>
+          ) : null}
           <img
             src={product.image}
             alt={product.name}

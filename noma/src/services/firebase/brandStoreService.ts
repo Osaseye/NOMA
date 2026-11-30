@@ -42,6 +42,7 @@ function mapBrandStore(slug: string, d: DocumentData): BrandStore {
     supplierId: d.supplierId ? String(d.supplierId) : undefined,
     primaryColor: String(d.primaryColor || '#111827'),
     accentColor: String(d.accentColor || '#C89B3C'),
+    motifColor: d.motifColor ? String(d.motifColor) : undefined,
     surfaceTone: (d.surfaceTone as BrandSurfaceTone) || 'white',
     typographyStyle: (d.typographyStyle as BrandTypographyStyle) || 'modern-sans',
     uniquenessMotif: (d.uniquenessMotif as BrandUniquenessMotif) || 'gold-hairline-strips',
@@ -151,6 +152,7 @@ export const brandStoreService = {
     if (payload.bannerUrl) docData.bannerUrl = payload.bannerUrl
     if (payload.supplierId) docData.supplierId = payload.supplierId
     if (payload.ribbonText) docData.ribbonText = payload.ribbonText
+    if (payload.motifColor) docData.motifColor = payload.motifColor
     if (payload.cardBgColor) docData.cardBgColor = payload.cardBgColor
     if (payload.imageWellColor) docData.imageWellColor = payload.imageWellColor
 

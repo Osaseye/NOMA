@@ -8,12 +8,12 @@ import {
   InstagramLogo,
   MagnifyingGlass,
   MapPin,
-  SealCheck,
   Storefront,
   TiktokLogo,
   WhatsappLogo,
 } from '@phosphor-icons/react'
 import { ProductCard } from '../../components/commerce/ProductCard'
+import { BrandHeroRenderer } from '../../features/brand-stores/BrandHeroRenderer'
 import {
   BrandMonogramBackdrop,
   BrandMotifTopAccent,
@@ -21,9 +21,9 @@ import {
 import {
   buildBrandThemeTokens,
   getBrandHeadingStyle,
-  getBrandInitials,
   getBrandSurfaceClasses,
   isDarkSurfaceTone,
+  loadBrandFont,
 } from '../../features/brand-stores/brandThemeUtils'
 import { brandStoreService } from '../../services/firebase/brandStoreService'
 import { useBrandStoreStore } from '../../store/brandStoreStore'
@@ -88,6 +88,12 @@ export const BrandStorePage: React.FC = () => {
   const hasResolvedRemote = remoteLookup?.slug === storeSlug
   const store = storeFromMemory || (hasResolvedRemote ? remoteLookup.store : null)
   const fetching = Boolean(storeSlug) && !storeFromMemory && !hasResolvedRemote
+
+  useEffect(() => {
+    if (store?.typographyStyle) {
+      loadBrandFont(store.typographyStyle)
+    }
+  }, [store?.typographyStyle])
 
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
@@ -182,7 +188,7 @@ export const BrandStorePage: React.FC = () => {
   const waHref = buildWhatsAppUrl(store.whatsappNumber, store.name)
   const brandTheme = buildBrandThemeTokens(store)
   const highlights = (store.brandHighlights || []).filter(Boolean)
-  const heroProduct = storeProducts[0]
+  const stripColor = store.motifColor || store.accentColor || '#C89B3C'
 
   const renderSocialRow = (centered = false) => (
     <div
@@ -270,282 +276,17 @@ export const BrandStorePage: React.FC = () => {
       {/* Signature Uniqueness Motif Top Accent */}
       <BrandMotifTopAccent store={store} />
 
-      {/* Storefront Hero Section (6 Creative Layout Templates) */}
+      {/* Storefront Hero Section (16 Swappable Layout Templates) */}
       <section className={`relative overflow-hidden border-b ${surface.borderHairline}`}>
         <BrandMonogramBackdrop store={store} />
-
-        {store.heroLayout === 'full-bleed-banner' && store.bannerUrl ? (
-          <div className="relative min-h-[320px] sm:min-h-[400px]">
-            <img
-              src={store.bannerUrl}
-              alt={store.name}
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
-            <div className="relative z-10 mx-auto flex min-h-[320px] w-full max-w-[1440px] flex-col justify-end px-4 py-10 text-white sm:min-h-[400px] sm:px-6 lg:px-8">
-              <div className="flex flex-wrap items-center gap-4">
-                {store.logoUrl ? (
-                  <img
-                    src={store.logoUrl}
-                    alt={`${store.name} logo`}
-                    className="h-16 w-16 rounded-2xl border border-white/25 bg-white object-contain p-1.5 shadow-md"
-                  />
-                ) : (
-                  <div
-                    className="flex h-16 w-16 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
-                    style={{ backgroundColor: store.primaryColor }}
-                  >
-                    {getBrandInitials(store.name)}
-                  </div>
-                )}
-
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/90">
-                    <SealCheck size={15} weight="fill" style={{ color: store.accentColor }} />
-                    <span>Official Brand Store on Shop Noma</span>
-                  </div>
-                  <h1
-                    className="mt-1 text-3xl font-extrabold sm:text-4xl lg:text-5xl"
-                    style={headingStyle}
-                  >
-                    {store.name}
-                  </h1>
-                  {store.tagline ? (
-                    <p className="mt-1.5 max-w-2xl text-sm text-white/85 sm:text-base">
-                      {store.tagline}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : store.heroLayout === 'editorial-magazine-cover' ? (
-          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-            <div className="text-center">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em]">
-                <SealCheck size={14} weight="fill" style={{ color: store.accentColor }} />
-                <span className={surface.textMuted}>Official Shop Noma Atelier</span>
-              </div>
-              <h1
-                className="mt-3 text-4xl font-extrabold sm:text-6xl lg:text-7xl"
-                style={headingStyle}
-              >
-                {store.name}
-              </h1>
-              {store.tagline ? (
-                <p className={`mx-auto mt-3 max-w-2xl text-sm sm:text-lg ${surface.textMuted}`}>
-                  {store.tagline}
-                </p>
-              ) : null}
-              {renderSocialRow(true)}
-            </div>
-            {store.bannerUrl ? (
-              <div
-                className={`mt-8 overflow-hidden rounded-2xl border ${surface.borderHairline}`}
-                style={{ borderColor: `${store.accentColor}66` }}
-              >
-                <img
-                  src={store.bannerUrl}
-                  alt={store.name}
-                  className="max-h-[420px] w-full object-cover"
-                />
-              </div>
-            ) : null}
-          </div>
-        ) : store.heroLayout === 'lookbook-collage' ? (
-          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                {store.logoUrl ? (
-                  <img
-                    src={store.logoUrl}
-                    alt={store.name}
-                    className={`h-14 w-14 rounded-2xl border bg-white object-contain p-1.5 ${surface.borderHairline}`}
-                  />
-                ) : null}
-                <h1 className="mt-4 text-3xl font-extrabold sm:text-5xl" style={headingStyle}>
-                  {store.name}
-                </h1>
-                {store.tagline ? (
-                  <p className="mt-3 text-base font-medium">{store.tagline}</p>
-                ) : null}
-                {store.bio ? (
-                  <p className={`mt-2 text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
-                    {store.bio}
-                  </p>
-                ) : null}
-                {renderSocialRow(false)}
-              </div>
-              <div className="grid grid-cols-3 gap-3 lg:col-span-7">
-                {(store.lookbookImages && store.lookbookImages.length > 0
-                  ? store.lookbookImages
-                  : storeProducts.slice(0, 3).map((p) => p.image)
-                )
-                  .slice(0, 3)
-                  .map((src, idx) => (
-                    <div
-                      key={idx}
-                      className={`overflow-hidden rounded-2xl border bg-[#F4F4F5] ${surface.borderHairline} ${
-                        idx === 1 ? 'mt-5' : ''
-                      }`}
-                    >
-                      <img
-                        src={src}
-                        alt={`${store.name} lookbook ${idx + 1}`}
-                        className="aspect-[3/4] w-full object-cover"
-                      />
-                    </div>
-                  ))}
-              </div>
-            </div>
-          </div>
-        ) : store.heroLayout === 'asymmetric-spotlight' ? (
-          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-              <div className="lg:col-span-7">
-                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.15em]">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: store.accentColor }}
-                  />
-                  <span className={surface.textMuted}>Signature Spotlight</span>
-                </div>
-                <h1 className="mt-3 text-3xl font-extrabold sm:text-5xl" style={headingStyle}>
-                  {store.name}
-                </h1>
-                {store.tagline ? (
-                  <p className="mt-3 max-w-xl text-base font-semibold">{store.tagline}</p>
-                ) : null}
-                {store.bio ? (
-                  <p className={`mt-2 max-w-xl text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
-                    {store.bio}
-                  </p>
-                ) : null}
-                {renderSocialRow(false)}
-              </div>
-              <div className="lg:col-span-5">
-                {heroProduct ? (
-                  <div className="mx-auto max-w-xs">
-                    <ProductCard product={heroProduct} brandTheme={brandTheme} />
-                  </div>
-                ) : store.bannerUrl ? (
-                  <img
-                    src={store.bannerUrl}
-                    alt={store.name}
-                    className="aspect-[4/3] w-full rounded-2xl object-cover"
-                  />
-                ) : null}
-              </div>
-            </div>
-          </div>
-        ) : store.heroLayout === 'minimal-boutique' ? (
-          <div className="relative z-10 mx-auto max-w-3xl px-4 py-12 text-center sm:px-6 sm:py-16">
-            {store.logoUrl ? (
-              <img
-                src={store.logoUrl}
-                alt={`${store.name} logo`}
-                className={`mx-auto h-16 w-16 rounded-2xl border bg-white object-contain p-1.5 ${surface.borderHairline}`}
-              />
-            ) : (
-              <div
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl text-xl font-extrabold text-white"
-                style={{ backgroundColor: store.primaryColor }}
-              >
-                {getBrandInitials(store.name)}
-              </div>
-            )}
-
-            <div className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.15em]">
-              <SealCheck size={15} weight="fill" style={{ color: store.accentColor }} />
-              <span className={surface.textMuted}>Official Brand on Shop Noma</span>
-            </div>
-
-            <h1 className="mt-2 text-3xl font-extrabold sm:text-5xl" style={headingStyle}>
-              {store.name}
-            </h1>
-
-            {store.tagline ? (
-              <p className={`mx-auto mt-3 max-w-xl text-sm sm:text-base ${surface.textMuted}`}>
-                {store.tagline}
-              </p>
-            ) : null}
-
-            {store.bio ? (
-              <p className={`mx-auto mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
-                {store.bio}
-              </p>
-            ) : null}
-
-            {renderSocialRow(true)}
-          </div>
-        ) : (
-          /* Default: split-editorial */
-          <div className="relative z-10 mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
-            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-              <div className={store.bannerUrl ? 'lg:col-span-7' : 'lg:col-span-10'}>
-                <div className="flex items-center gap-4">
-                  {store.logoUrl ? (
-                    <img
-                      src={store.logoUrl}
-                      alt={`${store.name} logo`}
-                      className={`h-14 w-14 shrink-0 rounded-2xl border bg-white object-contain p-1.5 sm:h-16 sm:w-16 ${surface.borderHairline}`}
-                    />
-                  ) : (
-                    <div
-                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-lg font-extrabold text-white sm:h-16 sm:w-16"
-                      style={{ backgroundColor: store.primaryColor }}
-                    >
-                      {getBrandInitials(store.name)}
-                    </div>
-                  )}
-                  <div>
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em]">
-                      <SealCheck size={15} weight="fill" style={{ color: store.accentColor }} />
-                      <span className={surface.textMuted}>Official Brand Store</span>
-                    </div>
-                    <h1 className="mt-0.5 text-2xl font-extrabold sm:text-4xl" style={headingStyle}>
-                      {store.name}
-                    </h1>
-                  </div>
-                </div>
-
-                {store.tagline ? (
-                  <p className="mt-4 max-w-2xl text-base font-semibold sm:text-lg">
-                    {store.tagline}
-                  </p>
-                ) : null}
-
-                {store.bio ? (
-                  <p className={`mt-2 max-w-2xl text-xs leading-relaxed sm:text-sm ${surface.textMuted}`}>
-                    {store.bio}
-                  </p>
-                ) : null}
-
-                {renderSocialRow(false)}
-              </div>
-
-              {store.bannerUrl ? (
-                <div className="lg:col-span-5">
-                  <div
-                    className={`overflow-hidden rounded-2xl border ${surface.borderHairline}`}
-                    style={
-                      store.uniquenessMotif === 'gold-hairline-strips' ||
-                      store.uniquenessMotif === 'atelier-framed-cards'
-                        ? { borderColor: store.accentColor }
-                        : undefined
-                    }
-                  >
-                    <img
-                      src={store.bannerUrl}
-                      alt={`${store.name} showcase`}
-                      className="aspect-[16/10] w-full object-cover"
-                    />
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        )}
+        <BrandHeroRenderer
+          store={store}
+          storeProducts={storeProducts}
+          brandTheme={brandTheme}
+          surface={surface}
+          headingStyle={headingStyle}
+          renderSocialRow={renderSocialRow}
+        />
       </section>
 
       {/* Brand Highlights / Promises Strip */}
@@ -554,7 +295,7 @@ export const BrandStorePage: React.FC = () => {
           <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-center gap-x-8 gap-y-2 px-4 py-3.5 text-xs font-semibold sm:px-6 lg:px-8">
             {highlights.map((h) => (
               <span key={h} className="inline-flex items-center gap-2">
-                <CheckCircle size={15} weight="fill" style={{ color: store.accentColor }} />
+                <CheckCircle size={15} weight="fill" style={{ color: stripColor }} />
                 <span>{h}</span>
               </span>
             ))}
@@ -627,8 +368,8 @@ export const BrandStorePage: React.FC = () => {
           </div>
         ) : (
           <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} brandTheme={brandTheme} />
+            {filteredProducts.map((product, idx) => (
+              <ProductCard key={product.id} product={product} index={idx} brandTheme={brandTheme} />
             ))}
           </div>
         )}
@@ -637,11 +378,11 @@ export const BrandStorePage: React.FC = () => {
         {store.manifesto ? (
           <div
             className={`mt-14 rounded-2xl border p-6 text-center sm:p-10 ${surface.borderHairline}`}
-            style={{ borderColor: `${store.accentColor}55` }}
+            style={{ borderColor: `${stripColor}55` }}
           >
             <p
               className="text-[11px] font-bold uppercase tracking-[0.2em]"
-              style={{ color: store.accentColor }}
+              style={{ color: stripColor }}
             >
               Our Story · {store.name}
             </p>

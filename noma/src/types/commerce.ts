@@ -212,18 +212,38 @@ export type BrandSurfaceTone =
 export type BrandTypographyStyle =
   | 'modern-sans'
   | 'editorial-serif'
+  | 'cormorant-couture'
+  | 'bodoni-runway'
+  | 'cinzel-imperial'
+  | 'dm-serif-atelier'
+  | 'syne-avantgarde'
+  | 'space-architect'
+  | 'oswald-editorial'
+  | 'outfit-minimal'
+  | 'prata-luxe'
   | 'bold-display'
   | 'luxury-tracked'
   | 'soft-humanist'
   | 'classic-monogram'
+  | 'mono-archive'
 
 export type BrandHeroLayout =
   | 'split-editorial'
+  | 'split-editorial-reversed'
   | 'full-bleed-banner'
+  | 'full-bleed-centered'
   | 'minimal-boutique'
+  | 'minimal-left-manifesto'
   | 'editorial-magazine-cover'
   | 'lookbook-collage'
+  | 'lookbook-collage-reversed'
   | 'asymmetric-spotlight'
+  | 'framed-gallery-hero'
+  | 'framed-gallery-reversed'
+  | 'floating-card-overlap'
+  | 'triptych-showcase'
+  | 'duotone-split-band'
+  | 'compact-strip-header'
 
 export type BrandCardStyle =
   | 'clean-square'
@@ -236,15 +256,22 @@ export type BrandLogoWellPosition = 'bottom-center' | 'bottom-left' | 'bottom-ri
 
 export type BrandUniquenessMotif =
   | 'none'
+  | 'headline-strips'
   | 'gold-hairline-strips'
   | 'editorial-double-rule'
   | 'signature-ribbon-bar'
-  | 'monogram-watermark'
   | 'atelier-framed-cards'
+  | 'gallery-passepartout'
+  | 'floating-border-inset'
+  | 'minimal-hairline-grid'
   | 'corner-crest-brackets'
   | 'vertical-brand-spine'
   | 'botanical-arch-frame'
+  | 'monogram-watermark'
   | 'dual-tone-split-bar'
+  | 'horizon-tick-rule'
+  | 'editorial-index-numbers'
+  | 'linen-divider-stitch'
 
 export type BrandStore = {
   slug: string
@@ -264,6 +291,7 @@ export type BrandStore = {
   supplierId?: string
   primaryColor: string
   accentColor: string
+  motifColor?: string
   surfaceTone: BrandSurfaceTone
   typographyStyle: BrandTypographyStyle
   uniquenessMotif: BrandUniquenessMotif
