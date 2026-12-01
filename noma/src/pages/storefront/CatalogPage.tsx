@@ -12,7 +12,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ProductCard } from '../../components/commerce/ProductCard'
@@ -21,6 +21,7 @@ import { useCartStore } from '../../store/cartStore'
 import { useProductStore } from '../../store/productStore'
 import { useUserStore } from '../../store/userStore'
 import type { Product } from '../../types/commerce'
+import { prefetchImages } from '../../utils/imageUrl'
 import { formatNaira } from '../../utils/pricing'
 
 const PAGE_SIZE = 12
@@ -273,6 +274,26 @@ export function CatalogPage() {
     const start = (currentPage - 1) * PAGE_SIZE
     return sortedProducts.slice(start, start + PAGE_SIZE)
   }, [sortedProducts, currentPage])
+
+  // Silently warm browser + PWA cache for the next & previous page thumbnails
+  useEffect(() => {
+    const upcomingUrls: (string | undefined)[] = []
+    if (currentPage < totalPages) {
+      const nextStart = currentPage * PAGE_SIZE
+      sortedProducts.slice(nextStart, nextStart + PAGE_SIZE).forEach((p) => {
+        upcomingUrls.push(p.image)
+      })
+    }
+    if (currentPage > 1) {
+      const prevStart = (currentPage - 2) * PAGE_SIZE
+      sortedProducts.slice(prevStart, prevStart + PAGE_SIZE).forEach((p) => {
+        upcomingUrls.push(p.image)
+      })
+    }
+    if (upcomingUrls.length > 0) {
+      prefetchImages(upcomingUrls, 480, 78)
+    }
+  }, [currentPage, totalPages, sortedProducts])
 
   const visiblePages = useMemo(
     () => getVisiblePages(currentPage, totalPages),

@@ -1,5 +1,6 @@
 import type { IStorageProvider } from './IStorageProvider'
 import { authService } from '../firebase/authService'
+import { optimizeUploadFile } from '../../utils/imageCompressor'
 
 interface UploadResponsePayload {
   url?: string
@@ -64,8 +65,9 @@ export class CloudflareR2StorageProvider implements IStorageProvider {
       throw new Error('Authentication required to upload media to Cloudflare R2. Please sign in.')
     }
 
+    const optimizedFile = await optimizeUploadFile(file, 1400, 0.84)
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', optimizedFile)
     formData.append('folder', folder)
 
     const response = await fetch(this.uploadEndpoint, {

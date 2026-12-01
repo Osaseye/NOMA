@@ -11,6 +11,7 @@ import {
 } from '../../features/brand-stores/brandThemeUtils'
 import { useCartStore } from '../../store/cartStore'
 import { useUserStore } from '../../store/userStore'
+import { getOptimizedImageUrl } from '../../utils/imageUrl'
 import { formatNaira } from '../../utils/pricing'
 
 const MotionLink = motion.create(Link)
@@ -24,6 +25,7 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, index, brandTheme }) => {
   const [added, setAdded] = useState(false)
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const prefersReducedMotion = useReducedMotion()
   const navigate = useNavigate()
   const addItem = useCartStore((state) => state.addItem)
@@ -46,6 +48,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index, brandT
     product.images && product.images.length > 1
       ? product.images.find((img) => img && img !== product.image && !img.includes('unsplash.com'))
       : undefined
+
+  const primaryImageSrc = getOptimizedImageUrl(product.image, 480, 78)
+  const secondaryImageSrc = secondaryImage
+    ? getOptimizedImageUrl(secondaryImage, 480, 78)
+    : undefined
+  const isImageReady = loadedSrc === primaryImageSrc
+  const isAboveFold = typeof index === 'number' && index < 8
 
   const productHref = brandTheme?.brandSlug
     ? `/store/${encodeURIComponent(brandTheme.brandSlug)}/product/${encodeURIComponent(
@@ -161,21 +170,31 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index, brandT
               {String((index ?? 0) + 1).padStart(2, '0')}
             </span>
           ) : null}
+          {!isImageReady ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 animate-pulse bg-slate-200/55"
+            />
+          ) : null}
           <img
-            src={product.image}
+            src={primaryImageSrc}
             alt={product.name}
-            loading="lazy"
+            loading={isAboveFold ? 'eager' : 'lazy'}
+            decoding="async"
+            onLoad={() => setLoadedSrc(primaryImageSrc)}
+            onError={() => setLoadedSrc(primaryImageSrc)}
             className={`h-full w-full object-contain ${
               showInnerLogo ? 'p-4 pb-8' : 'p-4'
-            } mix-blend-multiply transition-all duration-500 ${
-              secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
-            }`}
+            } mix-blend-multiply transition-all duration-300 ${
+              isImageReady ? 'opacity-100' : 'opacity-0'
+            } ${secondaryImageSrc ? 'group-hover:opacity-0' : 'group-hover:scale-105'}`}
           />
-          {secondaryImage ? (
+          {secondaryImageSrc ? (
             <img
-              src={secondaryImage}
+              src={secondaryImageSrc}
               alt={`${product.name} alternate view`}
               loading="lazy"
+              decoding="async"
               className={`absolute inset-0 h-full w-full object-contain ${
                 showInnerLogo ? 'p-4 pb-8' : 'p-4'
               } mix-blend-multiply opacity-0 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100`}

@@ -1,6 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDTaUSfZubrh06IIkx_l-VAeodOBnce99A',
@@ -16,4 +22,22 @@ const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID || 'noma'
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()
-export const db = getFirestore(app, databaseId)
+
+function createPersistentDb(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      databaseId,
+    )
+  } catch {
+    // Fallback if Firestore was already initialized (e.g. HMR) or IndexedDB is unavailable
+    return getFirestore(app, databaseId)
+  }
+}
+
+export const db = createPersistentDb()
