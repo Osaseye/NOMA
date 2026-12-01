@@ -8,6 +8,7 @@ import {
   CircleNotch,
   Clock,
   CreditCard,
+  DownloadSimple,
   EnvelopeSimple,
   MapPin,
   Package,
@@ -23,6 +24,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ReceiptPreviewModal } from '../../components/commerce/ReceiptPreviewModal'
 import { brand } from '../../constants/brand'
 import { orderService } from '../../services/firebase/orderService'
 import { useAdminStore } from '../../store/adminStore'
@@ -169,6 +171,7 @@ export function CustomerOrderDetailPage() {
 
   const storeOrders = useProductStore((s) => s.orders)
   const settingsWhatsapp = useAdminStore((s) => s.settings.whatsappNumber)
+  const [receiptOpen, setReceiptOpen] = useState(false)
 
   const memoryOrder = useMemo(() => {
     if (!decodedOrderId) return null
@@ -366,7 +369,15 @@ export function CustomerOrderDetailPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-900 transition-colors hover:border-slate-950"
+              >
+                <DownloadSimple size={15} weight="bold" />
+                <span>Save Receipt</span>
+              </button>
               <div className="text-left sm:text-right">
                 <span className="block text-[11px] font-medium text-slate-500">Grand Total</span>
                 <strong className="text-xl font-bold tabular-nums text-slate-900">
@@ -997,6 +1008,12 @@ export function CustomerOrderDetailPage() {
           </motion.aside>
         </div>
       </div>
+
+      <ReceiptPreviewModal
+        open={receiptOpen}
+        order={order}
+        onClose={() => setReceiptOpen(false)}
+      />
     </div>
   )
 }

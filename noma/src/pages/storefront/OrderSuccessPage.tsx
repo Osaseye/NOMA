@@ -1,7 +1,16 @@
-import { ArrowRight, CheckCircle, Package } from '@phosphor-icons/react'
+import {
+  ArrowRight,
+  CheckCircle,
+  DownloadSimple,
+  Package,
+  Receipt,
+} from '@phosphor-icons/react'
 import { motion } from 'motion/react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { ReceiptPreviewModal } from '../../components/commerce/ReceiptPreviewModal'
 import { brand } from '../../constants/brand'
+import { orderService } from '../../services/firebase/orderService'
 import type { Order } from '../../types/commerce'
 import { formatNaira } from '../../utils/pricing'
 
@@ -13,9 +22,29 @@ export function OrderSuccessPage() {
   const location = useLocation()
   const [searchParams] = useSearchParams()
   const state = (location.state as OrderSuccessLocationState | null) || null
-  const savedOrder = state?.order
+  const stateOrder = state?.order
   const queryId = searchParams.get('id')?.trim() || ''
-  const orderId = savedOrder?.id || queryId
+  const orderId = stateOrder?.id || queryId
+
+  const [fetchedOrder, setFetchedOrder] = useState<Order | null>(null)
+  const [receiptOpen, setReceiptOpen] = useState(false)
+
+  // If the customer refreshes the Order Success page, fetch the order by ID so Save Receipt still works
+  useEffect(() => {
+    if (stateOrder || !orderId) return
+    let active = true
+    orderService
+      .getOrderById(orderId)
+      .then((found) => {
+        if (active && found) setFetchedOrder(found)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [stateOrder, orderId])
+
+  const savedOrder = stateOrder || fetchedOrder
 
   const itemCount = savedOrder?.items
     ? savedOrder.items.reduce((sum, item) => sum + item.quantity, 0)
@@ -56,18 +85,31 @@ export function OrderSuccessPage() {
             Your {brand.name} order has been received, confirmed, and queued for our fulfillment team.
           </p>
 
-          {/* Receipt Card */}
+          {/* Receipt Summary Card */}
           <div className="my-7 w-full space-y-3 rounded-2xl bg-[#F4F4F5] p-5 text-left">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#1049EB] shadow-2xs">
-                <Package size={20} weight="regular" />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#1049EB] shadow-2xs">
+                  <Package size={20} weight="regular" />
+                </div>
+                <div>
+                  <span className="block text-xs text-slate-500">Order Reference</span>
+                  <span className="text-base font-bold text-slate-900">
+                    {orderId || 'Pending Assignment'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="block text-xs text-slate-500">Order Reference</span>
-                <span className="text-base font-bold text-slate-900">
-                  {orderId || 'Pending Assignment'}
-                </span>
-              </div>
+
+              {savedOrder ? (
+                <button
+                  type="button"
+                  onClick={() => setReceiptOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-slate-900 shadow-2xs transition-colors hover:bg-slate-950 hover:text-white"
+                >
+                  <Receipt size={14} weight="bold" />
+                  <span>Receipt</span>
+                </button>
+              ) : null}
             </div>
 
             {savedOrder ? (
@@ -95,12 +137,24 @@ export function OrderSuccessPage() {
 
           {/* Actions */}
           <div className="flex w-full flex-col gap-2.5">
+            {savedOrder ? (
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="flex h-11 items-center justify-center gap-2 rounded-full bg-slate-950 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
+              >
+                <DownloadSimple size={17} weight="bold" />
+                <span>Save Your Receipt</span>
+              </button>
+            ) : null}
+
             <Link
               to={orderId ? `/orders/${encodeURIComponent(orderId)}` : '/orders'}
               className="flex h-11 items-center justify-center gap-2 rounded-full bg-[#1049EB] text-sm font-semibold text-white transition-colors hover:bg-[#0D3EC7]"
             >
               <span>Track Your Order Live</span>
             </Link>
+
             <Link
               to="/catalog"
               className="flex h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50"
@@ -111,6 +165,12 @@ export function OrderSuccessPage() {
           </div>
         </div>
       </motion.div>
+
+      <ReceiptPreviewModal
+        open={receiptOpen}
+        order={savedOrder}
+        onClose={() => setReceiptOpen(false)}
+      />
     </div>
   )
 }
