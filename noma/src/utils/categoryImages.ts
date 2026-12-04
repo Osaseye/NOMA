@@ -16,7 +16,8 @@ const EDITORIAL_CATEGORY_IMAGES: Record<string, string> = {
   'home-appliances': '/images/cat-appliances-real.jpg',
   perfumes: '/images/cat-perfumes-real.jpg',
   fragrances: '/images/cat-perfumes-real.jpg',
-  beauty: '/images/cat-perfumes-real.jpg',
+  beauty: '/images/cat-beauty-real.jpg',
+  'beauty-personal-care': '/images/cat-beauty-real.jpg',
   phones: '/images/cat-phones-real.jpg',
   smartphones: '/images/cat-phones-real.jpg',
   accessories: '/images/cat-phones-real.jpg',
@@ -26,13 +27,20 @@ const EDITORIAL_CATEGORY_IMAGES: Record<string, string> = {
   toys: '/images/cat-toys-real.jpg',
   games: '/images/cat-toys-real.jpg',
   kids: '/images/cat-toys-real.jpg',
-  electronics: '/images/cat-electronics-real.jpg',
-  audio: '/images/cat-electronics-real.jpg',
+  electronics: '/images/cat-audio-music-real.jpg',
+  'electronics-audio': '/images/cat-audio-music-real.jpg',
+  audio: '/images/cat-audio-music-real.jpg',
+  music: '/images/cat-audio-music-real.jpg',
+  'home-decor-living': '/images/cat-home-decor-real.jpg',
+  decor: '/images/cat-home-decor-real.jpg',
+  'sports-fitness': '/images/cat-sports-fitness-real.jpg',
+  sports: '/images/cat-sports-fitness-real.jpg',
+  fitness: '/images/cat-sports-fitness-real.jpg',
   wines: '/images/cat-wines-real.jpg',
   drinks: '/images/cat-wines-real.jpg',
   beverages: '/images/cat-wines-real.jpg',
-  living: '/images/cat-appliances-real.jpg',
-  'home-essentials': '/images/cat-cookware-real.jpg',
+  living: '/images/cat-home-decor-real.jpg',
+  'home-essentials': '/images/cat-home-decor-real.jpg',
   general: '/images/cat-fashion-real.jpg',
 }
 
@@ -65,8 +73,17 @@ export function resolveEditorialCategoryImage(
   if (cleanLabel.includes('appliance')) {
     return '/images/cat-appliances-real.jpg'
   }
+  if (cleanLabel.includes('beauty') || cleanLabel.includes('personal care') || cleanLabel.includes('cosmetic')) {
+    return '/images/cat-beauty-real.jpg'
+  }
   if (cleanLabel.includes('perfume') || cleanLabel.includes('fragrance') || cleanLabel.includes('scent')) {
     return '/images/cat-perfumes-real.jpg'
+  }
+  if (cleanLabel.includes('decor') || cleanLabel.includes('living')) {
+    return '/images/cat-home-decor-real.jpg'
+  }
+  if (cleanLabel.includes('sport') || cleanLabel.includes('fitness') || cleanLabel.includes('gym')) {
+    return '/images/cat-sports-fitness-real.jpg'
   }
   if (cleanLabel.includes('phone') || cleanLabel.includes('mobile') || cleanLabel.includes('accessor')) {
     return '/images/cat-phones-real.jpg'
@@ -77,8 +94,8 @@ export function resolveEditorialCategoryImage(
   if (cleanLabel.includes('toy') || cleanLabel.includes('game') || cleanLabel.includes('kid')) {
     return '/images/cat-toys-real.jpg'
   }
-  if (cleanLabel.includes('electronic') || cleanLabel.includes('audio') || cleanLabel.includes('tech')) {
-    return '/images/cat-electronics-real.jpg'
+  if (cleanLabel.includes('electronic') || cleanLabel.includes('audio') || cleanLabel.includes('music') || cleanLabel.includes('tech')) {
+    return '/images/cat-audio-music-real.jpg'
   }
   if (cleanLabel.includes('wine') || cleanLabel.includes('drink') || cleanLabel.includes('spirit')) {
     return '/images/cat-wines-real.jpg'
