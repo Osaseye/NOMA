@@ -144,24 +144,147 @@ export function CatalogPage() {
     )
   }, [categoryId, categories])
 
-  const activeCategorySubcategories = useMemo(() => {
+  const normalizeTerm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/['’`]/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const matchesCategory = (p: Product, reqCategoryId?: string): boolean => {
+    if (!reqCategoryId || reqCategoryId === 'all') return true
+    const prodCat = String(p.category || '').toLowerCase()
+    const reqCat = reqCategoryId.toLowerCase()
+    return (
+      prodCat === reqCat ||
+      (reqCat === 'clothing' &&
+        (prodCat === 'clothing-fashion' || prodCat === 'shoes-footwear')) ||
+      (reqCat === 'shoes' && prodCat === 'shoes-footwear') ||
+      (reqCat === 'kitchen' &&
+        (prodCat === 'cooking' || prodCat === 'home-appliances')) ||
+      (reqCat === 'cooking' && prodCat === 'kitchen') ||
+      (reqCat === 'home-essentials' && prodCat === 'general') ||
+      (reqCat === 'outdoor' && prodCat === 'bicycles')
+    )
+  }
+
+  const categoryProducts = useMemo(
+    () => products.filter((p) => matchesCategory(p, categoryId)),
+    [products, categoryId],
+  )
+
+  const rawCategorySubcategories = useMemo(() => {
     const adminCat = categories.find(
       (c) =>
         c.id.toLowerCase() === activeCategory.id.toLowerCase() ||
         c.label.toLowerCase() === activeCategory.label.toLowerCase(),
     )
-    const raw =
-      adminCat?.subcategories && adminCat.subcategories.length > 0
-        ? adminCat.subcategories
-        : subCategoryMap[activeCategory.id] || []
+    return adminCat?.subcategories && adminCat.subcategories.length > 0
+      ? adminCat.subcategories
+      : subCategoryMap[activeCategory.id] || []
+  }, [activeCategory, categories])
+
+  const matchesSubCategory = (
+    p: Product,
+    targetSubIdOrLabel: string,
+    subObj?: { id: string; label: string },
+  ): boolean => {
+    const cleanSub = targetSubIdOrLabel.toLowerCase()
+    const prodSubRaw = (p.subCategory || p.subcategory || '').trim()
+    const prodSub = prodSubRaw.toLowerCase()
+    const prodSubNorm = normalizeTerm(prodSubRaw)
+    const selectedLabelNorm = subObj ? normalizeTerm(subObj.label) : normalizeTerm(targetSubIdOrLabel)
+
+    // Collect ALL raw IDs that share this normalized label (handles duplicate subcategory IDs)
+    const matchingIds = new Set<string>([cleanSub])
+    if (subObj) matchingIds.add(subObj.id.toLowerCase())
+    rawCategorySubcategories.forEach((entry) => {
+      if (normalizeTerm(entry.label) === selectedLabelNorm) {
+        matchingIds.add(entry.id.toLowerCase())
+      }
+    })
+
+    if (
+      matchingIds.has(prodSub) ||
+      (subObj && prodSub === subObj.label.toLowerCase()) ||
+      (selectedLabelNorm !== '' && prodSubNorm === selectedLabelNorm)
+    ) {
+      return true
+    }
+
+    // Umbrella subcategories include their natural child items so shoppers never see missing products
+    const titleNorm = normalizeTerm(p.name)
+    if (selectedLabelNorm === 'mens clothing') {
+      return /\b(men|mens)\b/.test(titleNorm) && !/\b(women|womens|girl|girls)\b/.test(titleNorm)
+    }
+    if (selectedLabelNorm === 'womens clothing') {
+      return (
+        /\b(women|womens|ladies)\b/.test(titleNorm) ||
+        ['dresses', 'skirts'].includes(prodSubNorm)
+      )
+    }
+    if (selectedLabelNorm === 'childrens clothing') {
+      return /\b(kids|kid|child|children|girls|girl|boys|boy|baby|toddler|school|pekkle)\b/.test(
+        titleNorm,
+      )
+    }
+    if (selectedLabelNorm === 'kitchen appliances') {
+      return [
+        'kitchen appliances',
+        'air fryers',
+        'blenders',
+        'microwaves',
+        'electric kettles',
+        'rice cookers',
+        'cookers',
+      ].includes(prodSubNorm)
+    }
+
+    if (prodSub && !prodSub.startsWith('sub-')) {
+      return false
+    }
+
+    // Product has no explicit subcategory or legacy raw ID: match phrase against title/specs
+    const titleAndSpecs = normalizeTerm(`${p.name} ${(p.specs || []).join(' ')}`)
+    if (selectedLabelNorm && titleAndSpecs.includes(selectedLabelNorm)) return true
+    if (
+      selectedLabelNorm.endsWith('s') &&
+      selectedLabelNorm.length > 3 &&
+      titleAndSpecs.includes(selectedLabelNorm.slice(0, -1))
+    ) {
+      return true
+    }
+    if (selectedLabelNorm.includes('fryer') && titleAndSpecs.includes('fryer')) {
+      return true
+    }
+    return false
+  }
+
+  const activeCategorySubcategories = useMemo(() => {
     const seen = new Set<string>()
-    return raw.filter((sub) => {
-      const key = sub.label.trim().toLowerCase()
+    const deduped = rawCategorySubcategories.filter((sub) => {
+      const key = normalizeTerm(sub.label)
       if (!key || seen.has(key)) return false
       seen.add(key)
       return true
     })
-  }, [activeCategory, categories])
+    // Also surface any subCategory label present on live products in this category even if missing from adminCat
+    categoryProducts.forEach((p) => {
+      const label = (p.subCategory || p.subcategory || '').trim()
+      if (!label || label.startsWith('sub-')) return
+      const key = normalizeTerm(label)
+      if (key && !seen.has(key)) {
+        seen.add(key)
+        deduped.push({ id: label, label })
+      }
+    })
+    // Only show pills that actually have >= 1 matching product so customers never click into an empty page
+    return deduped.filter((sub) =>
+      categoryProducts.some((p) => matchesSubCategory(p, sub.id, sub)),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawCategorySubcategories, categoryProducts])
 
   const filteredProducts = useMemo(() => {
     const selectedSubObj =
@@ -169,77 +292,14 @@ export function CatalogPage() {
         ? activeCategorySubcategories.find(
             (s) =>
               s.id.toLowerCase() === activeSubCategory.toLowerCase() ||
-              s.label.toLowerCase() === activeSubCategory.toLowerCase(),
+              normalizeTerm(s.label) === normalizeTerm(activeSubCategory),
           )
         : undefined
 
-    const normalizeTerm = (s: string) =>
-      s
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-
-    const subPhrases: string[] = []
-    if (activeSubCategory && activeSubCategory !== 'all') {
-      const idNorm = normalizeTerm(activeSubCategory)
-      if (idNorm && !idNorm.startsWith('sub ')) subPhrases.push(idNorm)
-      if (selectedSubObj?.label) {
-        const labelNorm = normalizeTerm(selectedSubObj.label)
-        if (labelNorm) {
-          subPhrases.push(labelNorm)
-          if (labelNorm.endsWith('s') && labelNorm.length > 3) {
-            subPhrases.push(labelNorm.slice(0, -1))
-          }
-          // Specific product-type synonym: "air fryers" also matches "deep fryer"
-          if (labelNorm.includes('fryer')) {
-            subPhrases.push('fryer')
-          }
-        }
-      }
-    }
-
-    return products.filter((p) => {
-      if (categoryId && categoryId !== 'all') {
-        const prodCat = String(p.category || '').toLowerCase()
-        const reqCat = categoryId.toLowerCase()
-        const matchesCat =
-          prodCat === reqCat ||
-          (reqCat === 'clothing' &&
-            (prodCat === 'clothing-fashion' || prodCat === 'shoes-footwear')) ||
-          (reqCat === 'shoes' && prodCat === 'shoes-footwear') ||
-          (reqCat === 'kitchen' &&
-            (prodCat === 'cooking' || prodCat === 'home-appliances')) ||
-          (reqCat === 'cooking' && prodCat === 'kitchen') ||
-          (reqCat === 'home-essentials' && prodCat === 'general') ||
-          (reqCat === 'outdoor' && prodCat === 'bicycles')
-        if (!matchesCat) return false
-      }
-
+    return categoryProducts.filter((p) => {
       if (activeSubCategory && activeSubCategory !== 'all') {
-        const cleanSub = activeSubCategory.toLowerCase()
-        const prodSub = (p.subCategory || p.subcategory || '').trim().toLowerCase()
-        const prodSubNorm = normalizeTerm(prodSub)
-        const selectedLabelNorm = selectedSubObj ? normalizeTerm(selectedSubObj.label) : ''
-
-        const exactMatch =
-          prodSub === cleanSub ||
-          (selectedSubObj &&
-            (prodSub === selectedSubObj.id.toLowerCase() ||
-              prodSub === selectedSubObj.label.toLowerCase() ||
-              (selectedLabelNorm !== '' && prodSubNorm === selectedLabelNorm)))
-
-        if (exactMatch) {
-          // Explicit subcategory match
-        } else if (prodSub && !prodSub.startsWith('sub-')) {
-          // Product is explicitly assigned to a DIFFERENT subcategory — do not bleed across subcategories
+        if (!matchesSubCategory(p, activeSubCategory, selectedSubObj)) {
           return false
-        } else {
-          // Product has no explicit subcategory: match full phrase against product title/specs
-          const titleAndSpecs = normalizeTerm(`${p.name} ${(p.specs || []).join(' ')}`)
-          const phraseMatch =
-            subPhrases.length > 0 && subPhrases.some((phrase) => titleAndSpecs.includes(phrase))
-          if (!phraseMatch) return false
         }
       }
 
@@ -249,14 +309,14 @@ export function CatalogPage() {
 
       return true
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    categoryId,
+    categoryProducts,
     activeSubCategory,
     activeCategorySubcategories,
     inStockOnly,
     minRating,
     maxPriceFilter,
-    products,
   ])
 
   const sortedProducts = useMemo(() => {
