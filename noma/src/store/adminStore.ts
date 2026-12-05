@@ -69,6 +69,15 @@ export interface BatchImportSettings {
   delaySeconds: number
 }
 
+export interface PromoCode {
+  code: string
+  label: string
+  type: 'percent' | 'fixed' | 'free-shipping'
+  value: number
+  minOrderAmount: number
+  active: boolean
+}
+
 export interface SiteSettings {
   allProductsBannerImage?: string
   heroBanners: HeroBanner[]
@@ -92,6 +101,10 @@ export interface SiteSettings {
   bulkyItemSurcharge?: number
   payOnDeliveryEnabled?: boolean
   batchImport?: BatchImportSettings
+  promoCodes?: PromoCode[]
+  gaMeasurementId?: string
+  metaPixelId?: string
+  tiktokPixelId?: string
 }
 
 interface AdminState {

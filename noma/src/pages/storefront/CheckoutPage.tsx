@@ -32,6 +32,7 @@ import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useProductStore } from '../../store/productStore'
 import { useUserStore } from '../../store/userStore'
 import type { OrderItem } from '../../types/commerce'
+import { trackBeginCheckout, trackPurchase } from '../../utils/analytics'
 import { formatNaira } from '../../utils/pricing'
 
 const NIGERIAN_STATES = [
@@ -230,9 +231,81 @@ export function CheckoutPage() {
     return () => controller.abort()
   }, [state, hasBulkyItem, localFallback.standardFee])
 
-  const shippingFee =
+  const [promoInput, setPromoInput] = useState(() => {
+    try {
+      return localStorage.getItem('noma_saved_promo') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [appliedPromoCode, setAppliedPromoCode] = useState<string>(() => {
+    try {
+      return localStorage.getItem('noma_saved_promo') || ''
+    } catch {
+      return ''
+    }
+  })
+
+  const rawShippingFee =
     deliveryMethod === 'express' ? deliveryEstimate.expressFee : deliveryEstimate.standardFee
-  const grandTotal = subtotal + shippingFee
+
+  const activePromo = useMemo(() => {
+    const clean = appliedPromoCode.trim().toUpperCase()
+    if (!clean) return null
+    const list = settings.promoCodes || []
+    const found = list.find((p) => p.active && p.code.trim().toUpperCase() === clean)
+    if (!found) return null
+    if (subtotal < (found.minOrderAmount || 0)) return null
+    return found
+  }, [appliedPromoCode, settings.promoCodes, subtotal])
+
+  const shippingFee = activePromo?.type === 'free-shipping' ? 0 : rawShippingFee
+  const discountAmount = useMemo(() => {
+    if (!activePromo) return 0
+    if (activePromo.type === 'percent') {
+      return Math.min(subtotal, Math.round((subtotal * activePromo.value) / 100))
+    }
+    if (activePromo.type === 'fixed') {
+      return Math.min(subtotal, Math.max(0, activePromo.value))
+    }
+    return 0
+  }, [activePromo, subtotal])
+
+  const grandTotal = Math.max(0, subtotal + shippingFee - discountAmount)
+
+  const handleApplyPromo = () => {
+    const clean = promoInput.trim().toUpperCase()
+    if (!clean) {
+      setAppliedPromoCode('')
+      return
+    }
+    const list = settings.promoCodes || []
+    const found = list.find((p) => p.active && p.code.trim().toUpperCase() === clean)
+    if (!found) {
+      toast.error(`Promo code "${clean}" is invalid or expired.`)
+      return
+    }
+    if (subtotal < (found.minOrderAmount || 0)) {
+      toast.error(
+        `Code "${clean}" requires a minimum order of ${formatNaira(found.minOrderAmount)}.`,
+      )
+      return
+    }
+    setAppliedPromoCode(clean)
+    try {
+      localStorage.setItem('noma_saved_promo', clean)
+    } catch {
+      // Ignore storage error
+    }
+    toast.success(`Promo code "${clean}" applied!`)
+  }
+
+  useEffect(() => {
+    if (itemCount > 0 && grandTotal > 0) {
+      trackBeginCheckout(grandTotal, itemCount)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleUseCurrentLocation = () => {
     if (!navigator.geolocation) {
@@ -329,10 +402,33 @@ export function CheckoutPage() {
         createdAt: new Date().toISOString(),
         ...(profile.uid ? { userId: profile.uid } : {}),
         ...(vendorEmails.length > 0 ? { vendorEmails } : {}),
+        ...(activePromo ? { promoCode: activePromo.code, discountAmount } : {}),
+      })
+
+      // Automatically decrement purchased stock quantities in Firestore & local state
+      const productStoreApi = useProductStore.getState()
+      for (const item of orderItems) {
+        const prod = allProducts.find((p) => p.id === item.productId)
+        if (prod && prod.stockQty > 0) {
+          const nextQty = Math.max(0, prod.stockQty - item.quantity)
+          productStoreApi.updateStockQuantity(item.productId, nextQty)
+        }
+      }
+
+      // Fire GA4 / Meta / TikTok purchase conversion event
+      trackPurchase({
+        id: savedOrder.id,
+        total: savedOrder.total,
+        items: savedOrder.items,
       })
 
       clearCart()
       setKoraTransfer(null)
+      try {
+        localStorage.removeItem('noma_saved_promo')
+      } catch {
+        // Ignore storage error
+      }
 
       // Fire-and-forget customer receipt & admin alert emails via Resend Worker
       void emailService.sendOrderConfirmedEmails(savedOrder, {
@@ -374,7 +470,9 @@ export function CheckoutPage() {
       settings.supportEmail,
       shippingFee,
       state,
+      activePromo,
       additionalInfo,
+      discountAmount,
       updateDefaultAddress,
     ]
   )
@@ -977,6 +1075,63 @@ export function CheckoutPage() {
                       {shippingFee === 0 ? 'Free' : formatNaira(shippingFee)}
                     </strong>
                   </div>
+
+                  {/* Promo / Discount Code Box */}
+                  <div className="border-t border-slate-100 pt-3">
+                    {activePromo ? (
+                      <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-bold text-emerald-800">{activePromo.code}</span>
+                          <span className="ml-1.5 text-emerald-700">
+                            {activePromo.type === 'free-shipping'
+                              ? 'Free Shipping'
+                              : `-${formatNaira(discountAmount)}`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppliedPromoCode('')
+                            setPromoInput('')
+                            try {
+                              localStorage.removeItem('noma_saved_promo')
+                            } catch {
+                              // Ignore
+                            }
+                          }}
+                          className="text-[11px] font-semibold text-emerald-800 underline hover:text-emerald-950"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={promoInput}
+                          onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                          placeholder="Promo code (e.g. NOMA10)"
+                          className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold uppercase tracking-wide text-slate-900 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:border-slate-950 focus:bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyPromo}
+                          className="h-9 shrink-0 rounded-xl bg-slate-950 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+                        >
+                          Apply
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {discountAmount > 0 ? (
+                    <div className="flex items-center justify-between text-xs text-emerald-700">
+                      <span>Promo Discount ({activePromo?.code})</span>
+                      <strong className="font-bold tabular-nums">
+                        -{formatNaira(discountAmount)}
+                      </strong>
+                    </div>
+                  ) : null}
 
                   <div className="flex items-baseline justify-between border-t border-slate-100 pt-3">
                     <span className="text-sm font-bold text-slate-900">Total to Pay</span>

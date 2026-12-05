@@ -104,6 +104,8 @@ function mapFirestoreOrder(id: string, data: DocumentData): Order {
     vendorEmails: Array.isArray(data.vendorEmails)
       ? data.vendorEmails.map((e: unknown) => String(e).toLowerCase()).filter(Boolean)
       : undefined,
+    promoCode: typeof data.promoCode === 'string' ? data.promoCode : undefined,
+    discountAmount: typeof data.discountAmount === 'number' ? data.discountAmount : undefined,
   }
 }
 

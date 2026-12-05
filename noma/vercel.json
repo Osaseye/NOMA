@@ -45,6 +45,10 @@
       "destination": "/api/og-store?slug=:slug"
     },
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap.xml"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

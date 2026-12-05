@@ -17,6 +17,7 @@ import { ScrollToTop } from '../components/ui/ScrollToTop'
 import { brand } from '../constants/brand'
 import { useAdminStore } from '../store/adminStore'
 import { useCartStore } from '../store/cartStore'
+import { initAnalyticsPixels } from '../utils/analytics'
 
 const NIGERIAN_STATES_WITH_ETA: { name: string; eta: string }[] = [
   { name: 'Lagos', eta: '1–2 days' },
@@ -84,6 +85,14 @@ export function StorefrontLayout() {
 
   const supportPhone = settings.supportPhone || brand.phone
   const supportEmail = settings.supportEmail || brand.supportEmail || brand.email
+
+  useEffect(() => {
+    initAnalyticsPixels({
+      gaMeasurementId: settings.gaMeasurementId,
+      metaPixelId: settings.metaPixelId,
+      tiktokPixelId: settings.tiktokPixelId,
+    })
+  }, [settings.gaMeasurementId, settings.metaPixelId, settings.tiktokPixelId])
 
   useEffect(() => {
     if (!stateMenuOpen) return

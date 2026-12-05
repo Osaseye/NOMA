@@ -24,12 +24,23 @@ service cloud.firestore {
         get(/databases/$(database)/documents/brandStores/$(slug)).data.ownerEmail == request.auth.token.email;
     }
 
-    // Catalog, categories, and storefront settings: public read; admin or owning brand vendor write
+    // Catalog, categories, and storefront settings: public read; admin or owning brand vendor write;
+    // checkout may safely decrement stockQty only (never increase or alter prices/details)
     match /products/{productId} {
       allow read: if true;
-      allow create, update: if isAdmin() || (
+      allow create: if isAdmin() || (
         request.resource.data.brandStoreSlug is string &&
         isVendorForStore(request.resource.data.brandStoreSlug)
+      );
+      allow update: if isAdmin() || (
+        request.resource.data.brandStoreSlug is string &&
+        isVendorForStore(request.resource.data.brandStoreSlug)
+      ) || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockQty', 'updatedAt']) &&
+        request.resource.data.stockQty is number &&
+        request.resource.data.stockQty >= 0 &&
+        resource.data.stockQty is number &&
+        request.resource.data.stockQty < resource.data.stockQty
       );
       allow delete: if isAdmin() || (
         resource.data.brandStoreSlug is string &&

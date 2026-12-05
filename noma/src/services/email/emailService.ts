@@ -425,4 +425,53 @@ export const emailService = {
       replyTo: options?.adminEmail,
     })
   },
+
+  sendBrandStoreLiveEmail: async (payload: {
+    brandName: string
+    slug: string
+    ownerEmail: string
+  }): Promise<boolean> => {
+    const email = payload.ownerEmail?.trim()
+    if (!email || !email.includes('@')) return false
+    const origin = resolveStorefrontUrl()
+    const storeUrl = `${origin}/store/${encodeURIComponent(payload.slug)}`
+    const portalUrl = `${origin}/vendor`
+    const subject = `Your Official ${payload.brandName} Storefront is Live on Shop Noma!`
+    const text = [
+      `Congratulations! Your official ${payload.brandName} storefront is now live on Shop Noma.`,
+      ``,
+      `Your Public Storefront: ${storeUrl}`,
+      `Your Vendor Portal: ${portalUrl}`,
+      ``,
+      `First time logging in? Visit ${portalUrl}, tap "First time here? Activate your approved email", enter ${email} and choose a password to upload products, set prices, and track customer orders.`,
+    ].join('\n')
+    const html = `
+      <div style="font-family: 'Plus Jakarta Sans', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+        <div style="height: 5px; background: linear-gradient(90deg, #1049EB 70%, #FEB719 70%);"></div>
+        <div style="padding: 32px;">
+          <p style="font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #1049EB; margin: 0 0 8px;">SHOP NOMA PARTNER BRAND</p>
+          <h1 style="font-size: 24px; color: #0f172a; margin: 0 0 12px;">${payload.brandName} is now live on Shop Noma!</h1>
+          <p style="font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 24px;">
+            Your bespoke brand storefront has been designed and published. Share your storefront link on Instagram, WhatsApp, and TikTok, and use your private Vendor Portal to upload products, set prices, and monitor customer orders in real time.
+          </p>
+          <div style="margin-bottom: 24px;">
+            <a href="${storeUrl}" style="display: inline-block; background: #1049EB; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 22px; border-radius: 999px; margin-right: 10px;">Open Your Storefront</a>
+            <a href="${portalUrl}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 22px; border-radius: 999px;">Activate Vendor Portal</a>
+          </div>
+          <div style="background: #f8fafc; border-radius: 12px; padding: 16px; font-size: 12px; color: #475569; line-height: 1.6;">
+            <strong>Approved Portal Email:</strong> ${email}<br/>
+            <strong>Storefront Link:</strong> <a href="${storeUrl}" style="color: #1049EB;">${storeUrl}</a><br/>
+            <strong>Vendor Portal:</strong> <a href="${portalUrl}" style="color: #1049EB;">${portalUrl}</a>
+          </div>
+        </div>
+      </div>
+    `
+    return postEmail({
+      to: email,
+      subject,
+      html,
+      text,
+      replyTo: 'support@shopnoma.com.ng',
+    })
+  },
 }

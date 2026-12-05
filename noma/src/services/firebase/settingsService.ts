@@ -77,6 +77,19 @@ export const initialSiteSettings: SiteSettings = {
     autoPublish: false,
     delaySeconds: 1,
   },
+  promoCodes: [
+    {
+      code: 'NOMA10',
+      label: 'Launch Welcome — 10% Off Orders ₦20,000+',
+      type: 'percent',
+      value: 10,
+      minOrderAmount: 20000,
+      active: true,
+    },
+  ],
+  gaMeasurementId: '',
+  metaPixelId: '',
+  tiktokPixelId: '',
 }
 
 function sanitizeAnnouncementText(raw?: string): string {
@@ -142,6 +155,12 @@ export const settingsService = {
                   ...data.batchImport,
                 }
               : initialSiteSettings.batchImport,
+            promoCodes: Array.isArray(data.promoCodes)
+              ? data.promoCodes
+              : initialSiteSettings.promoCodes,
+            gaMeasurementId: data.gaMeasurementId || '',
+            metaPixelId: data.metaPixelId || '',
+            tiktokPixelId: data.tiktokPixelId || '',
           })
         } else {
           setDoc(SETTINGS_DOC_REF, {

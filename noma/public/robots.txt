@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /vendor
+Disallow: /checkout
+Disallow: /cart
+Disallow: /account
+
+Sitemap: https://shopnoma.com.ng/sitemap.xml

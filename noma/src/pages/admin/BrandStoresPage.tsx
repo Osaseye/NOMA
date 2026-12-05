@@ -6,6 +6,7 @@ import {
   ArrowSquareOut,
   Check,
   Copy,
+  EnvelopeSimple,
   Image as ImageIcon,
   Layout,
   Palette,
@@ -35,6 +36,7 @@ import {
   brandStoreService,
   normalizeBrandSlug,
 } from '../../services/firebase/brandStoreService'
+import { emailService } from '../../services/email/emailService'
 import { storageService } from '../../services/firebase/storageService'
 import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useProductStore } from '../../store/productStore'
@@ -1803,6 +1805,26 @@ export const BrandStoresPage: React.FC = () => {
                     >
                       <Copy size={13} />
                     </button>
+                    {store.ownerEmail ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const tid = toast.loading(`Sending portal invite to ${store.ownerEmail}...`)
+                          const ok = await emailService.sendBrandStoreLiveEmail({
+                            brandName: store.name,
+                            slug: store.slug,
+                            ownerEmail: store.ownerEmail!,
+                          })
+                          if (ok) toast.success(`Portal invite sent to ${store.ownerEmail}`, { id: tid })
+                          else toast.error('Could not send invite email right now.', { id: tid })
+                        }}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 text-xs font-semibold text-[#1049EB] hover:bg-[#1049EB] hover:text-white"
+                        title={`Email live storefront & /vendor invite to ${store.ownerEmail}`}
+                      >
+                        <EnvelopeSimple size={13} weight="bold" />
+                        <span>Invite</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => handleDelete(store)}

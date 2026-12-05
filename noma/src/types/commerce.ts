@@ -138,6 +138,8 @@ export type Order = {
   createdAt?: string
   userId?: string
   vendorEmails?: string[]
+  promoCode?: string
+  discountAmount?: number
 }
 
 export type Customer = {

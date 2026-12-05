@@ -8,6 +8,7 @@ import {
   useAdminStore,
   type DeliveryRider,
   type DeliveryStateConfig,
+  type PromoCode,
   type SiteSettings,
 } from '../../store/adminStore'
 import { DEFAULT_DELIVERY_STATES } from '../../services/firebase/settingsService'
@@ -108,8 +109,14 @@ export function SettingsPage() {
   }
 
   const [activeTab, setActiveTab] = useState<
-    'storage' | 'delivery' | 'curation' | 'banners' | 'contact' | 'cleanup'
+    'storage' | 'delivery' | 'curation' | 'promos' | 'banners' | 'contact' | 'cleanup'
   >('storage')
+
+  const [newPromoCode, setNewPromoCode] = useState('')
+  const [newPromoLabel, setNewPromoLabel] = useState('')
+  const [newPromoType, setNewPromoType] = useState<'percent' | 'fixed' | 'free-shipping'>('percent')
+  const [newPromoValue, setNewPromoValue] = useState<number>(10)
+  const [newPromoMin, setNewPromoMin] = useState<number>(20000)
 
   const [cleanupTargets, setCleanupTargets] = useState({
     orders: true,
@@ -445,6 +452,7 @@ export function SettingsPage() {
             { key: 'storage', label: 'Cloudflare R2 & Gemini AI' },
             { key: 'delivery', label: `Delivery & Riders (${enabledStatesCount} States)` },
             { key: 'curation', label: 'Discounts & Curation' },
+            { key: 'promos', label: `Promo Codes & Pixels (${(settings.promoCodes || []).length})` },
             { key: 'banners', label: `Banners (${settings.heroBanners.length})` },
             { key: 'contact', label: 'Store Contact & Top Bar' },
             { key: 'cleanup', label: 'Launch Cleanup' },
@@ -1664,6 +1672,237 @@ export function SettingsPage() {
             </div>
           </div>
         </form>
+      ) : null}
+
+      {/* TAB: PROMO CODES & ANALYTICS PIXELS */}
+      {activeTab === 'promos' ? (
+        <div className="max-w-3xl space-y-8">
+          {/* Promo / Discount Codes Manager */}
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            <div>
+              <h2 className="text-sm font-bold text-slate-950">Checkout Promo &amp; Discount Codes</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Create launch codes, influencer codes, or free-shipping promos. Shoppers can enter
+                these directly in Checkout.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <input
+                type="text"
+                value={newPromoCode}
+                onChange={(e) => setNewPromoCode(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+                placeholder="Code (e.g. NOMA10)"
+                className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-bold uppercase text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none sm:col-span-3"
+              />
+              <select
+                value={newPromoType}
+                onChange={(e) =>
+                  setNewPromoType(e.target.value as 'percent' | 'fixed' | 'free-shipping')
+                }
+                className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none sm:col-span-3"
+              >
+                <option value="percent">% Off Order</option>
+                <option value="fixed">Fixed ₦ Off</option>
+                <option value="free-shipping">Free Shipping</option>
+              </select>
+              <input
+                type="number"
+                min={0}
+                disabled={newPromoType === 'free-shipping'}
+                value={newPromoType === 'free-shipping' ? 0 : newPromoValue}
+                onChange={(e) => setNewPromoValue(Number(e.target.value) || 0)}
+                placeholder={newPromoType === 'percent' ? '10 (%)' : '5000 (₦)'}
+                className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none disabled:opacity-40 sm:col-span-2"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newPromoMin}
+                onChange={(e) => setNewPromoMin(Number(e.target.value) || 0)}
+                placeholder="Min ₦"
+                className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none sm:col-span-2"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = newPromoCode.trim().toUpperCase()
+                  if (!clean) {
+                    toast.error('Enter a promo code first.')
+                    return
+                  }
+                  const existing = settings.promoCodes || []
+                  if (existing.some((p) => p.code.toUpperCase() === clean)) {
+                    toast.error(`Code ${clean} already exists.`)
+                    return
+                  }
+                  const nextItem: PromoCode = {
+                    code: clean,
+                    label:
+                      newPromoLabel.trim() ||
+                      (newPromoType === 'free-shipping'
+                        ? 'Free Delivery'
+                        : newPromoType === 'percent'
+                          ? `${newPromoValue}% Off`
+                          : `${formatNaira(newPromoValue)} Off`),
+                    type: newPromoType,
+                    value: newPromoType === 'free-shipping' ? 0 : Math.max(1, newPromoValue),
+                    minOrderAmount: Math.max(0, newPromoMin),
+                    active: true,
+                  }
+                  updateSettings({ promoCodes: [nextItem, ...existing] })
+                  setNewPromoCode('')
+                  setNewPromoLabel('')
+                  toast.success(`Promo code ${clean} created live.`)
+                }}
+                className="inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-slate-950 px-3 text-xs font-semibold text-white hover:bg-slate-800 sm:col-span-2"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Add</span>
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {(settings.promoCodes || []).length === 0 ? (
+                <p className="p-4 text-xs text-slate-500">No promo codes configured yet.</p>
+              ) : (
+                (settings.promoCodes || []).map((promo) => (
+                  <div
+                    key={promo.code}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-slate-950">
+                          {promo.code}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            promo.active
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {promo.active ? 'Active' : 'Paused'}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {promo.type === 'free-shipping'
+                          ? 'Free Delivery'
+                          : promo.type === 'percent'
+                            ? `${promo.value}% off subtotal`
+                            : `${formatNaira(promo.value)} off`}{' '}
+                        {promo.minOrderAmount > 0
+                          ? `• Min order ${formatNaira(promo.minOrderAmount)}`
+                          : '• No minimum'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (settings.promoCodes || []).map((p) =>
+                            p.code === promo.code ? { ...p, active: !p.active } : p,
+                          )
+                          updateSettings({ promoCodes: next })
+                          toast.success(`${promo.code} ${promo.active ? 'paused' : 'activated'}.`)
+                        }}
+                        className="rounded-lg border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-700 hover:border-slate-950"
+                      >
+                        {promo.active ? 'Pause' : 'Activate'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (settings.promoCodes || []).filter(
+                            (p) => p.code !== promo.code,
+                          )
+                          updateSettings({ promoCodes: next })
+                          toast.success(`Removed ${promo.code}.`)
+                        }}
+                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
+                        aria-label={`Delete ${promo.code}`}
+                      >
+                        <Trash size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Analytics & Ad Pixels */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              updateSettings({
+                gaMeasurementId: (draft.gaMeasurementId ?? settings.gaMeasurementId ?? '').trim(),
+                metaPixelId: (draft.metaPixelId ?? settings.metaPixelId ?? '').trim(),
+                tiktokPixelId: (draft.tiktokPixelId ?? settings.tiktokPixelId ?? '').trim(),
+              })
+              toast.success('Analytics & Ad Pixels saved live.')
+            }}
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6"
+          >
+            <div>
+              <h2 className="text-sm font-bold text-slate-950">
+                Analytics &amp; Ad Tracking Pixels
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Paste your tracking IDs to automatically fire PageView, AddToCart, InitiateCheckout,
+                and Purchase events across Instagram, TikTok, and Google Ads.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Google Analytics 4 ID
+                </label>
+                <input
+                  type="text"
+                  value={draft.gaMeasurementId ?? settings.gaMeasurementId ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, gaMeasurementId: e.target.value }))}
+                  placeholder="G-XXXXXXXXXX"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Meta / Instagram Pixel ID
+                </label>
+                <input
+                  type="text"
+                  value={draft.metaPixelId ?? settings.metaPixelId ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, metaPixelId: e.target.value }))}
+                  placeholder="123456789012345"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  TikTok Pixel ID
+                </label>
+                <input
+                  type="text"
+                  value={draft.tiktokPixelId ?? settings.tiktokPixelId ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, tiktokPixelId: e.target.value }))}
+                  placeholder="CXXXXXXXXXXXXXXXXX"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs text-slate-950 focus:border-slate-950 focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1049EB] px-5 text-xs font-semibold text-white hover:bg-[#0B3AC0]"
+            >
+              <Check size={14} weight="bold" />
+              <span>Save Tracking Pixels</span>
+            </button>
+          </form>
+        </div>
       ) : null}
     </div>
   )

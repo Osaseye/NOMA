@@ -11,6 +11,7 @@ import {
 } from '../../features/brand-stores/brandThemeUtils'
 import { useCartStore } from '../../store/cartStore'
 import { useUserStore } from '../../store/userStore'
+import { trackAddToCart } from '../../utils/analytics'
 import { getOptimizedImageUrl } from '../../utils/imageUrl'
 import { formatNaira } from '../../utils/pricing'
 
@@ -107,6 +108,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index, brandT
     }
 
     addItem(product.id)
+    trackAddToCart({ id: product.id, name: product.name, price: product.finalPrice, quantity: 1 })
     setAdded(true)
     window.setTimeout(() => setAdded(false), 1200)
   }
