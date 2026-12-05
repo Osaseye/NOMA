@@ -1087,12 +1087,14 @@ export function CheckoutPage() {
                   {/* Promo / Discount Code Box */}
                   <div className="border-t border-slate-100 pt-3">
                     {activePromo ? (
-                      <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2 text-xs">
-                        <div className="min-w-0">
-                          <span className="font-bold text-emerald-800">{activePromo.code}</span>
-                          <span className="ml-1.5 text-emerald-700">
+                      <div className="flex items-center justify-between rounded-xl border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="rounded-md bg-slate-950 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-white">
+                            {activePromo.code}
+                          </span>
+                          <span className="truncate font-semibold text-[#1049EB]">
                             {activePromo.type === 'free-shipping'
-                              ? 'Free Shipping'
+                              ? 'Free Delivery'
                               : `-${formatNaira(discountAmount)}`}
                           </span>
                         </div>
@@ -1107,7 +1109,7 @@ export function CheckoutPage() {
                               // Ignore
                             }
                           }}
-                          className="text-[11px] font-semibold text-emerald-800 underline hover:text-emerald-950"
+                          className="ml-2 shrink-0 text-[11px] font-semibold text-slate-500 transition-colors hover:text-slate-950"
                         >
                           Remove
                         </button>
@@ -1133,9 +1135,9 @@ export function CheckoutPage() {
                   </div>
 
                   {discountAmount > 0 ? (
-                    <div className="flex items-center justify-between text-xs text-emerald-700">
+                    <div className="flex items-center justify-between text-xs text-slate-700">
                       <span>Promo Discount ({activePromo?.code})</span>
-                      <strong className="font-bold tabular-nums">
+                      <strong className="font-bold tabular-nums text-[#1049EB]">
                         -{formatNaira(discountAmount)}
                       </strong>
                     </div>

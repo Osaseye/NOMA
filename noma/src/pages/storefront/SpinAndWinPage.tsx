@@ -19,6 +19,7 @@ import {
   WHEEL_STORAGE_KEY,
   type WheelPrize,
 } from '../../constants/wheelPrizes'
+import { loadBrandFont } from '../../features/brand-stores/brandThemeUtils'
 
 interface ConfettiParticle {
   x: number
@@ -57,6 +58,11 @@ export function SpinAndWinPage() {
 
   const sliceAngle = 360 / NOMA_WHEEL_PRIZES.length
 
+  // Load distinctive editorial display font for the wheel slices
+  useEffect(() => {
+    loadBrandFont('syne-avantgarde')
+  }, [])
+
   // Animate outer ticker bulbs faster while spinning, gently when idle
   useEffect(() => {
     const interval = window.setInterval(
@@ -79,52 +85,59 @@ export function SpinAndWinPage() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width = window.innerWidth * dpr
-    canvas.height = window.innerHeight * dpr
+    const isMobile = window.innerWidth < 768
+    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
+    const cw = window.innerWidth
+    const ch = window.innerHeight
+    canvas.width = Math.round(cw * dpr)
+    canvas.height = Math.round(ch * dpr)
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    const colors = ['#1049EB', '#FEB719', '#0F172A', '#10B981', '#60A5FA', '#FDE047']
+    const colors = ['#1049EB', '#FEB719', '#0F172A', '#3B82F6', '#FDE047']
     const particles: ConfettiParticle[] = []
-    const count = 130
+    const count = isMobile ? 55 : 90
 
     for (let i = 0; i < count; i += 1) {
       const fromLeft = i % 2 === 0
-      const originX = fromLeft ? window.innerWidth * 0.18 : window.innerWidth * 0.82
-      const originY = window.innerHeight * 0.42
+      const originX = fromLeft ? cw * 0.2 : cw * 0.8
+      const originY = ch * 0.42
       const spreadAngle = fromLeft
-        ? -Math.PI / 3 + (Math.random() - 0.5) * 1.1
-        : (-2 * Math.PI) / 3 + (Math.random() - 0.5) * 1.1
-      const speed = 7 + Math.random() * 11
+        ? -Math.PI / 3 + (Math.random() - 0.5) * 1.0
+        : (-2 * Math.PI) / 3 + (Math.random() - 0.5) * 1.0
+      const speed = (isMobile ? 420 : 540) + Math.random() * 420
       particles.push({
-        x: originX + (Math.random() - 0.5) * 80,
-        y: originY + (Math.random() - 0.5) * 60,
+        x: originX + (Math.random() - 0.5) * 40,
+        y: originY + (Math.random() - 0.5) * 30,
         vx: Math.cos(spreadAngle) * speed,
-        vy: Math.sin(spreadAngle) * speed - 2,
-        size: 6 + Math.random() * 7,
+        vy: Math.sin(spreadAngle) * speed - 120,
+        size: isMobile ? 6 + Math.random() * 5 : 7 + Math.random() * 6,
         color: colors[i % colors.length],
         rotation: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.25,
+        vRot: (Math.random() - 0.5) * 9,
         shape: i % 3 === 0 ? 'circle' : 'rect',
         opacity: 1,
       })
     }
 
     if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current)
+    let lastTs = performance.now()
 
-    const tick = () => {
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastTs) / 1000, 0.04)
+      lastTs = now
+
+      ctx.clearRect(0, 0, cw, ch)
       let alive = 0
       for (const p of particles) {
-        p.x += p.vx
-        p.y += p.vy
-        p.vy += 0.24 // gentle gravity
-        p.vx *= 0.992
-        p.rotation += p.vRot
-        if (p.y > window.innerHeight * 0.72) {
-          p.opacity = Math.max(0, p.opacity - 0.025)
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.vy += 1150 * dt // crisp delta-time gravity (fast & smooth on 60Hz/30Hz mobile)
+        p.vx *= 1 - 0.6 * dt
+        p.rotation += p.vRot * dt
+        if (p.y > ch * 0.68) {
+          p.opacity = Math.max(0, p.opacity - 2.2 * dt)
         }
-        if (p.opacity > 0.02 && p.y < window.innerHeight + 40) {
+        if (p.opacity > 0.02 && p.y < ch + 30) {
           alive += 1
           ctx.save()
           ctx.globalAlpha = p.opacity
@@ -136,7 +149,7 @@ export function SpinAndWinPage() {
             ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2)
             ctx.fill()
           } else {
-            ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.6)
+            ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.58)
           }
           ctx.restore()
         }
@@ -144,7 +157,7 @@ export function SpinAndWinPage() {
       if (alive > 0) {
         confettiRafRef.current = requestAnimationFrame(tick)
       } else {
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight)
+        ctx.clearRect(0, 0, cw, ch)
       }
     }
 
@@ -402,27 +415,33 @@ export function SpinAndWinPage() {
                           />
                           <g transform={`rotate(${midDeg}, 100, 100)`}>
                             <text
-                              x="90"
-                              y="97"
+                              x="160"
+                              y="96.5"
                               fill={prize.sliceText}
-                              fontSize="8.8"
-                              fontWeight="900"
-                              textAnchor="end"
+                              fontSize="8.6"
+                              fontWeight="800"
+                              textAnchor="middle"
                               dominantBaseline="middle"
-                              style={{ letterSpacing: '0.03em' }}
+                              style={{
+                                fontFamily: '"Syne", "Plus Jakarta Sans", sans-serif',
+                                letterSpacing: '0.02em',
+                              }}
                             >
                               {prize.shortLabel}
                             </text>
                             <text
-                              x="90"
+                              x="160"
                               y="107"
                               fill={prize.sliceText}
-                              fontSize="5.2"
+                              fontSize="4.8"
                               fontWeight="700"
-                              opacity="0.72"
-                              textAnchor="end"
+                              opacity="0.78"
+                              textAnchor="middle"
                               dominantBaseline="middle"
-                              style={{ letterSpacing: '0.08em' }}
+                              style={{
+                                fontFamily: '"Plus Jakarta Sans", sans-serif',
+                                letterSpacing: '0.1em',
+                              }}
                             >
                               {prize.subLabel}
                             </text>
@@ -512,8 +531,8 @@ export function SpinAndWinPage() {
                     className="mx-auto h-36 w-auto object-contain"
                   />
                   <div className="mt-3 text-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                      <Check size={13} weight="bold" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1049EB]/20 bg-[#1049EB]/8 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1049EB]">
+                      <Sparkle size={12} weight="fill" className="text-[#FEB719]" />
                       <span>Reward Unlocked</span>
                     </span>
                     <h2 className="mt-2 text-2xl font-extrabold text-slate-950">
