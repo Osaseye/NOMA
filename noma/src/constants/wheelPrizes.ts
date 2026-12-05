@@ -6,13 +6,13 @@ export interface WheelPrize {
   subLabel: string
   fullLabel: string
   code: string
-  type: 'percent' | 'fixed' | 'free-shipping' | 'spin-again'
+  type: 'percent' | 'fixed' | 'free-shipping' | 'no-win'
   value: number
   minOrderAmount: number
   weight: number
   sliceBg: string
   sliceText: string
-  isSpinAgain?: boolean
+  isNoWin?: boolean
 }
 
 export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
@@ -25,7 +25,7 @@ export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
     type: 'percent',
     value: 5,
     minOrderAmount: 0,
-    weight: 26,
+    weight: 18,
     sliceBg: '#1049EB',
     sliceText: '#FFFFFF',
   },
@@ -38,7 +38,7 @@ export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
     type: 'percent',
     value: 10,
     minOrderAmount: 20000,
-    weight: 22,
+    weight: 13,
     sliceBg: '#FFFFFF',
     sliceText: '#0F172A',
   },
@@ -51,7 +51,7 @@ export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
     type: 'fixed',
     value: 2000,
     minOrderAmount: 15000,
-    weight: 18,
+    weight: 10,
     sliceBg: '#FEB719',
     sliceText: '#0F172A',
   },
@@ -64,7 +64,7 @@ export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
     type: 'free-shipping',
     value: 0,
     minOrderAmount: 25000,
-    weight: 12,
+    weight: 6,
     sliceBg: '#0F172A',
     sliceText: '#FFFFFF',
   },
@@ -77,29 +77,29 @@ export const NOMA_WHEEL_PRIZES: WheelPrize[] = [
     type: 'percent',
     value: 15,
     minOrderAmount: 35000,
-    weight: 6,
+    weight: 3,
     sliceBg: '#EFF6FF',
     sliceText: '#1049EB',
   },
   {
-    id: 'p-spin-again',
-    shortLabel: 'SPIN AGAIN',
-    subLabel: 'FREE TRY',
-    fullLabel: 'Lucky Break! You Unlocked a Free Bonus Spin!',
+    id: 'p-try-again',
+    shortLabel: 'TRY AGAIN',
+    subLabel: 'OOPS! NEXT TIME',
+    fullLabel: 'Oops! You didn’t win a reward this time — better luck on our next drop!',
     code: '',
-    type: 'spin-again',
+    type: 'no-win',
     value: 0,
     minOrderAmount: 0,
-    weight: 16,
+    weight: 50,
     sliceBg: '#FFFBEB',
     sliceText: '#0F172A',
-    isSpinAgain: true,
+    isNoWin: true,
   },
 ]
 
 export const WHEEL_PROMO_CODES: PromoCode[] = NOMA_WHEEL_PRIZES.filter(
   (p): p is WheelPrize & { type: 'percent' | 'fixed' | 'free-shipping' } =>
-    !p.isSpinAgain && p.type !== 'spin-again',
+    !p.isNoWin && p.type !== 'no-win',
 ).map((p) => ({
   code: p.code,
   label: p.fullLabel,

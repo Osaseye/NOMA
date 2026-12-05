@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowsClockwise,
   Check,
   Copy,
   Gift,
@@ -55,8 +54,8 @@ export function SpinAndWinPage() {
   const [spinning, setSpinning] = useState(false)
   const [rotation, setRotation] = useState(0)
   const [wonPrize, setWonPrize] = useState<WheelPrize | null>(null)
+  const [lostSpin, setLostSpin] = useState(false)
   const [checkingAccountSpin, setCheckingAccountSpin] = useState(false)
-  const [spinAgainNotice, setSpinAgainNotice] = useState(false)
   const [bulbTick, setBulbTick] = useState(0)
   const [copied, setCopied] = useState(false)
   const confettiCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -76,17 +75,22 @@ export function SpinAndWinPage() {
       setAuthLoading(false)
       if (!user) {
         setWonPrize(null)
+        setLostSpin(false)
         return
       }
       setCheckingAccountSpin(true)
       try {
         const snap = await getDoc(doc(db, 'users', user.uid))
         const data = snap.exists() ? snap.data() : null
-        const savedCode = data?.spinReward?.code
-        if (typeof savedCode === 'string' && savedCode) {
+        const spinData = data?.spinReward
+        if (spinData?.outcome === 'no-win') {
+          setWonPrize(null)
+          setLostSpin(true)
+        } else if (typeof spinData?.code === 'string' && spinData.code) {
           const matched =
-            NOMA_WHEEL_PRIZES.find((p) => !p.isSpinAgain && p.code === savedCode) || null
+            NOMA_WHEEL_PRIZES.find((p) => !p.isNoWin && p.code === spinData.code) || null
           setWonPrize(matched)
+          setLostSpin(false)
           if (matched) {
             try {
               localStorage.setItem(WHEEL_STORAGE_KEY, JSON.stringify({ code: matched.code }))
@@ -97,10 +101,11 @@ export function SpinAndWinPage() {
           }
         } else {
           setWonPrize(null)
+          setLostSpin(false)
         }
       } catch {
-        // Fallback silently if Firestore profile not yet created
         setWonPrize(null)
+        setLostSpin(false)
       } finally {
         setCheckingAccountSpin(false)
       }
@@ -230,8 +235,7 @@ export function SpinAndWinPage() {
       toast.info('Please sign in to your Shop Noma account to spin the wheel.')
       return
     }
-    if (spinning || wonPrize || checkingAccountSpin) return
-    setSpinAgainNotice(false)
+    if (spinning || wonPrize || lostSpin || checkingAccountSpin) return
 
     const targetIdx = pickWeightedWheelIndex()
     const prize = NOMA_WHEEL_PRIZES[targetIdx]
@@ -239,7 +243,6 @@ export function SpinAndWinPage() {
     const sliceCenterDeg = targetIdx * sliceAngle + sliceAngle / 2
     const jitter = (Math.random() - 0.5) * (sliceAngle * 0.42)
 
-    // Always advance cleanly forward from current rotation (handles SPIN AGAIN smoothly!)
     const currentBase = Math.ceil(rotation / 360) * 360
     const nextRotation = currentBase + 360 * 7 + (360 - sliceCenterDeg) + jitter
 
@@ -248,11 +251,31 @@ export function SpinAndWinPage() {
 
     window.setTimeout(async () => {
       setSpinning(false)
-      if (prize.isSpinAgain) {
-        setSpinAgainNotice(true)
-        toast.info('Lucky Break! You landed on SPIN AGAIN — tap to spin again for free!')
+      if (prize.isNoWin) {
+        setLostSpin(true)
+        try {
+          const userRef = doc(db, 'users', authUser.uid)
+          const existing = await getDoc(userRef)
+          await setDoc(
+            userRef,
+            {
+              ...(existing.exists() ? {} : { role: 'customer', email: authUser.email || '' }),
+              spinReward: {
+                outcome: 'no-win',
+                code: '',
+                shortLabel: 'TRY AGAIN',
+                wonAt: new Date().toISOString(),
+              },
+            },
+            { merge: true },
+          )
+        } catch (err) {
+          console.warn('Could not persist spin outcome:', err)
+        }
+        toast.info('Oops! Better luck next time — enjoy great deals across Shop Noma.')
         return
       }
+
       setWonPrize(prize)
       launchConfetti()
 
@@ -263,6 +286,7 @@ export function SpinAndWinPage() {
         const payload = {
           ...(existing.exists() ? {} : { role: 'customer', email: authUser.email || '' }),
           spinReward: {
+            outcome: 'won',
             code: prize.code,
             shortLabel: prize.shortLabel,
             fullLabel: prize.fullLabel,
@@ -400,9 +424,9 @@ export function SpinAndWinPage() {
             Spin the Wheel &amp; Unlock Your Launch Perk
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500 sm:text-base">
-            Sign in to spin once — win instant discounts up to <strong>15% OFF</strong>,{' '}
-            <strong>Free Delivery</strong>, or a <strong>Free Bonus Spin</strong>. Your winning
-            code auto-applies straight to Checkout.
+            Sign in to spin once — test your luck for instant discounts up to{' '}
+            <strong>15% OFF</strong>, <strong>₦2,000 OFF</strong>, or{' '}
+            <strong>Free Delivery</strong>. Any won code auto-applies straight to Checkout.
           </p>
         </motion.div>
 
@@ -562,7 +586,9 @@ export function SpinAndWinPage() {
                 {/* Clickable Center Hub Trigger */}
                 <button
                   type="button"
-                  disabled={spinning || Boolean(wonPrize) || !authUser || checkingAccountSpin}
+                  disabled={
+                    spinning || Boolean(wonPrize) || lostSpin || !authUser || checkingAccountSpin
+                  }
                   onClick={handleSpin}
                   aria-label="Spin the Shop Noma wheel"
                   className="absolute left-1/2 top-1/2 z-30 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-105 active:scale-95 disabled:cursor-default sm:h-20 sm:w-20"
@@ -600,7 +626,7 @@ export function SpinAndWinPage() {
                     <span>Or Sign In / Create Account with Email</span>
                   </Link>
                 </div>
-              ) : !wonPrize ? (
+              ) : !wonPrize && !lostSpin ? (
                 <motion.button
                   type="button"
                   whileHover={spinning ? undefined : { scale: 1.02 }}
@@ -609,18 +635,8 @@ export function SpinAndWinPage() {
                   onClick={handleSpin}
                   className="flex h-13 w-full items-center justify-center gap-2.5 rounded-full bg-[#1049EB] px-6 text-sm font-extrabold text-white shadow-lg shadow-[#1049EB]/20 transition-colors hover:bg-[#0D3EC7] disabled:opacity-60"
                 >
-                  {spinAgainNotice ? (
-                    <ArrowsClockwise size={18} weight="bold" className="text-[#FEB719]" />
-                  ) : (
-                    <Sparkle size={18} weight="fill" className="text-[#FEB719]" />
-                  )}
-                  <span>
-                    {spinning
-                      ? 'Spinning the Wheel...'
-                      : spinAgainNotice
-                        ? 'Spin Again for Free!'
-                        : 'Tap to Spin & Win Now'}
-                  </span>
+                  <Sparkle size={18} weight="fill" className="text-[#FEB719]" />
+                  <span>{spinning ? 'Spinning the Wheel...' : 'Tap to Spin & Win Now'}</span>
                 </motion.button>
               ) : null}
             </div>
@@ -690,6 +706,41 @@ export function SpinAndWinPage() {
                     </button>
                   </div>
                 </motion.div>
+              ) : lostSpin ? (
+                <motion.div
+                  key="lost-card"
+                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.35 }}
+                  className="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm"
+                >
+                  <img
+                    src="/images/promo-banner-gift.jpg"
+                    alt="Better luck next time"
+                    className="mx-auto h-28 w-28 object-contain"
+                  />
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">
+                    <span>Oops! Not This Time</span>
+                  </span>
+                  <h2 className="mt-3 text-2xl font-extrabold text-slate-950">
+                    No Reward This Round
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                    You didn&apos;t land on a prize this time, and your account&apos;s spin has been
+                    used. You can still shop our latest deals and curated collections!
+                  </p>
+
+                  <div className="mt-5">
+                    <Link
+                      to="/catalog"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1049EB] text-sm font-bold text-white transition-colors hover:bg-[#0D3EC7]"
+                    >
+                      <span>Browse Shop Noma Catalog</span>
+                      <ArrowRight size={16} weight="bold" />
+                    </Link>
+                  </div>
+                </motion.div>
               ) : (
                 <motion.div
                   key="info-card"
@@ -698,37 +749,23 @@ export function SpinAndWinPage() {
                   exit={{ opacity: 0, y: -12 }}
                   className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm"
                 >
-                  {spinAgainNotice ? (
-                    <div className="mb-4 flex items-center gap-3 rounded-2xl border border-[#FEB719]/50 bg-[#FFFBEB] p-3.5 text-xs">
-                      <ArrowsClockwise size={20} weight="bold" className="shrink-0 text-[#B45309]" />
-                      <div>
-                        <strong className="block text-slate-950">
-                          You landed on SPIN AGAIN!
-                        </strong>
-                        <span className="text-slate-600">
-                          Tap the wheel or button to take your free bonus spin right now.
-                        </span>
-                      </div>
+                  <div className="mb-4 flex items-center gap-3">
+                    <img
+                      src="/images/spin-wheel-editorial.jpg"
+                      alt="Shop Noma Rewards"
+                      className="h-16 w-24 shrink-0 rounded-xl bg-slate-50 object-contain p-1"
+                    />
+                    <div>
+                      <h2 className="text-base font-extrabold text-slate-950">
+                        What You Can Win Today
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {authUser
+                          ? `Signed in as ${authUser.email} — ready for your 1 spin.`
+                          : 'Sign in with your Shop Noma account to unlock your 1 spin.'}
+                      </p>
                     </div>
-                  ) : (
-                    <div className="mb-4 flex items-center gap-3">
-                      <img
-                        src="/images/spin-wheel-editorial.jpg"
-                        alt="Shop Noma Rewards"
-                        className="h-16 w-24 shrink-0 rounded-xl bg-slate-50 object-contain p-1"
-                      />
-                      <div>
-                        <h2 className="text-base font-extrabold text-slate-950">
-                          What You Can Win Today
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          {authUser
-                            ? `Signed in as ${authUser.email} — ready for your 1 complimentary spin.`
-                            : 'Sign in with your Shop Noma account to unlock your 1 complimentary spin.'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  </div>
 
                   <div className="space-y-2">
                     {NOMA_WHEEL_PRIZES.map((prize) => (
@@ -744,8 +781,8 @@ export function SpinAndWinPage() {
                           <span className="font-bold text-slate-900">{prize.shortLabel}</span>
                         </div>
                         <span className="text-[11px] text-slate-500">
-                          {prize.isSpinAgain
-                            ? 'Free extra spin'
+                          {prize.isNoWin
+                            ? 'Oops! Better luck next time'
                             : prize.minOrderAmount > 0
                               ? `Orders ₦${prize.minOrderAmount.toLocaleString('en-NG')}+`
                               : 'No minimum spend'}

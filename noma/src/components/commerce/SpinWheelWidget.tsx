@@ -6,7 +6,7 @@ function readWonCode(): string | null {
     const raw = localStorage.getItem(WHEEL_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as { code?: string }
-    const found = NOMA_WHEEL_PRIZES.find((p) => !p.isSpinAgain && p.code === parsed?.code)
+    const found = NOMA_WHEEL_PRIZES.find((p) => !p.isNoWin && p.code === parsed?.code)
     return found ? found.code : null
   } catch {
     return null
