@@ -5,9 +5,14 @@ import {
   Check,
   Copy,
   Gift,
+  GoogleLogo,
+  LockSimple,
   Sparkle,
+  SpinnerGap,
   Ticket,
 } from '@phosphor-icons/react'
+import { onAuthStateChanged, signInWithPopup, type User } from 'firebase/auth'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
@@ -20,6 +25,7 @@ import {
   type WheelPrize,
 } from '../../constants/wheelPrizes'
 import { loadBrandFont } from '../../features/brand-stores/brandThemeUtils'
+import { auth, db, googleProvider } from '../../lib/firebase'
 
 interface ConfettiParticle {
   x: number
@@ -34,22 +40,22 @@ interface ConfettiParticle {
   opacity: number
 }
 
-function readSavedPrize(): WheelPrize | null {
-  try {
-    const raw = localStorage.getItem(WHEEL_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as { code?: string }
-    return NOMA_WHEEL_PRIZES.find((p) => !p.isSpinAgain && p.code === parsed?.code) || null
-  } catch {
-    return null
-  }
+function getSliceFontSize(label: string): number {
+  if (label.length >= 12) return 5.8 // e.g. FREE DELIVERY
+  if (label.length >= 10) return 6.6 // e.g. SPIN AGAIN, ₦2,000 OFF
+  return 8.0 // e.g. 5% OFF, 10% OFF, 15% OFF
 }
 
 export function SpinAndWinPage() {
   const prefersReducedMotion = useReducedMotion()
+  const [authUser, setAuthUser] = useState<User | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [signingIn, setSigningIn] = useState(false)
+
   const [spinning, setSpinning] = useState(false)
   const [rotation, setRotation] = useState(0)
-  const [wonPrize, setWonPrize] = useState<WheelPrize | null>(() => readSavedPrize())
+  const [wonPrize, setWonPrize] = useState<WheelPrize | null>(null)
+  const [checkingAccountSpin, setCheckingAccountSpin] = useState(false)
   const [spinAgainNotice, setSpinAgainNotice] = useState(false)
   const [bulbTick, setBulbTick] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -61,6 +67,45 @@ export function SpinAndWinPage() {
   // Load distinctive editorial display font for the wheel slices
   useEffect(() => {
     loadBrandFont('syne-avantgarde')
+  }, [])
+
+  // Track signed-in Firebase user & load their server-persisted spin reward (prevents guest/multi-device abuse)
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setAuthUser(user)
+      setAuthLoading(false)
+      if (!user) {
+        setWonPrize(null)
+        return
+      }
+      setCheckingAccountSpin(true)
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid))
+        const data = snap.exists() ? snap.data() : null
+        const savedCode = data?.spinReward?.code
+        if (typeof savedCode === 'string' && savedCode) {
+          const matched =
+            NOMA_WHEEL_PRIZES.find((p) => !p.isSpinAgain && p.code === savedCode) || null
+          setWonPrize(matched)
+          if (matched) {
+            try {
+              localStorage.setItem(WHEEL_STORAGE_KEY, JSON.stringify({ code: matched.code }))
+              localStorage.setItem('noma_saved_promo', matched.code)
+            } catch {
+              // Ignore storage errors
+            }
+          }
+        } else {
+          setWonPrize(null)
+        }
+      } catch {
+        // Fallback silently if Firestore profile not yet created
+        setWonPrize(null)
+      } finally {
+        setCheckingAccountSpin(false)
+      }
+    })
+    return () => unsub()
   }, [])
 
   // Animate outer ticker bulbs faster while spinning, gently when idle
@@ -78,6 +123,22 @@ export function SpinAndWinPage() {
       if (confettiRafRef.current) cancelAnimationFrame(confettiRafRef.current)
     }
   }, [])
+
+  const handleGoogleSignIn = async () => {
+    if (signingIn) return
+    setSigningIn(true)
+    try {
+      await signInWithPopup(auth, googleProvider)
+      toast.success('Signed in! You can now spin the wheel.')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Sign-in cancelled'
+      if (!msg.includes('popup-closed-by-user')) {
+        toast.error('Could not sign in with Google. Please try via Account Login.')
+      }
+    } finally {
+      setSigningIn(false)
+    }
+  }
 
   const launchConfetti = () => {
     const canvas = confettiCanvasRef.current
@@ -131,7 +192,7 @@ export function SpinAndWinPage() {
       for (const p of particles) {
         p.x += p.vx * dt
         p.y += p.vy * dt
-        p.vy += 1150 * dt // crisp delta-time gravity (fast & smooth on 60Hz/30Hz mobile)
+        p.vy += 1150 * dt
         p.vx *= 1 - 0.6 * dt
         p.rotation += p.vRot * dt
         if (p.y > ch * 0.68) {
@@ -165,7 +226,11 @@ export function SpinAndWinPage() {
   }
 
   const handleSpin = () => {
-    if (spinning || wonPrize) return
+    if (!authUser) {
+      toast.info('Please sign in to your Shop Noma account to spin the wheel.')
+      return
+    }
+    if (spinning || wonPrize || checkingAccountSpin) return
     setSpinAgainNotice(false)
 
     const targetIdx = pickWeightedWheelIndex()
@@ -181,7 +246,7 @@ export function SpinAndWinPage() {
     setSpinning(true)
     setRotation(nextRotation)
 
-    window.setTimeout(() => {
+    window.setTimeout(async () => {
       setSpinning(false)
       if (prize.isSpinAgain) {
         setSpinAgainNotice(true)
@@ -190,6 +255,25 @@ export function SpinAndWinPage() {
       }
       setWonPrize(prize)
       launchConfetti()
+
+      // Persist spin reward to the user's Firestore profile so 1 account = 1 spin across all devices
+      try {
+        const userRef = doc(db, 'users', authUser.uid)
+        const existing = await getDoc(userRef)
+        const payload = {
+          ...(existing.exists() ? {} : { role: 'customer', email: authUser.email || '' }),
+          spinReward: {
+            code: prize.code,
+            shortLabel: prize.shortLabel,
+            fullLabel: prize.fullLabel,
+            wonAt: new Date().toISOString(),
+          },
+        }
+        await setDoc(userRef, payload, { merge: true })
+      } catch (err) {
+        console.warn('Could not persist spin reward to user profile:', err)
+      }
+
       try {
         localStorage.setItem(WHEEL_STORAGE_KEY, JSON.stringify({ code: prize.code }))
         localStorage.setItem('noma_saved_promo', prize.code)
@@ -230,7 +314,7 @@ export function SpinAndWinPage() {
         <title>Spin &amp; Win Rewards | Shop Noma</title>
         <meta
           name="description"
-          content="Spin the official Shop Noma reward wheel to unlock instant discounts up to 15% OFF or Free Delivery on your next order."
+          content="Sign in and spin the official Shop Noma reward wheel to unlock instant discounts up to 15% OFF or Free Delivery on your next order."
         />
       </Helmet>
 
@@ -316,7 +400,7 @@ export function SpinAndWinPage() {
             Spin the Wheel &amp; Unlock Your Launch Perk
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500 sm:text-base">
-            Tap once to spin — win instant discounts up to <strong>15% OFF</strong>,{' '}
+            Sign in to spin once — win instant discounts up to <strong>15% OFF</strong>,{' '}
             <strong>Free Delivery</strong>, or a <strong>Free Bonus Spin</strong>. Your winning
             code auto-applies straight to Checkout.
           </p>
@@ -405,6 +489,7 @@ export function SpinAndWinPage() {
                       const x2 = 100 + 100 * Math.cos(endRad)
                       const y2 = 100 + 100 * Math.sin(endRad)
                       const midDeg = idx * sliceAngle + sliceAngle / 2 - 90
+                      const fontSize = getSliceFontSize(prize.shortLabel)
                       return (
                         <g key={prize.id}>
                           <path
@@ -418,29 +503,29 @@ export function SpinAndWinPage() {
                               x="160"
                               y="96.5"
                               fill={prize.sliceText}
-                              fontSize="8.6"
+                              fontSize={fontSize}
                               fontWeight="800"
                               textAnchor="middle"
                               dominantBaseline="middle"
                               style={{
                                 fontFamily: '"Syne", "Plus Jakarta Sans", sans-serif',
-                                letterSpacing: '0.02em',
+                                letterSpacing: '0.015em',
                               }}
                             >
                               {prize.shortLabel}
                             </text>
                             <text
                               x="160"
-                              y="107"
+                              y="106.5"
                               fill={prize.sliceText}
-                              fontSize="4.8"
+                              fontSize="4.4"
                               fontWeight="700"
                               opacity="0.78"
                               textAnchor="middle"
                               dominantBaseline="middle"
                               style={{
                                 fontFamily: '"Plus Jakarta Sans", sans-serif',
-                                letterSpacing: '0.1em',
+                                letterSpacing: '0.09em',
                               }}
                             >
                               {prize.subLabel}
@@ -453,17 +538,17 @@ export function SpinAndWinPage() {
                     <circle
                       cx="100"
                       cy="100"
-                      r="25"
+                      r="24"
                       fill="#FFFFFF"
                       stroke="#0F172A"
                       strokeWidth="3"
                     />
-                    <circle cx="100" cy="100" r="19" fill="#1049EB" />
+                    <circle cx="100" cy="100" r="18.5" fill="#1049EB" />
                     <text
                       x="100"
                       y="101"
                       fill="#FFFFFF"
-                      fontSize="7"
+                      fontSize="6.8"
                       fontWeight="900"
                       textAnchor="middle"
                       dominantBaseline="middle"
@@ -477,7 +562,7 @@ export function SpinAndWinPage() {
                 {/* Clickable Center Hub Trigger */}
                 <button
                   type="button"
-                  disabled={spinning || Boolean(wonPrize)}
+                  disabled={spinning || Boolean(wonPrize) || !authUser || checkingAccountSpin}
                   onClick={handleSpin}
                   aria-label="Spin the Shop Noma wheel"
                   className="absolute left-1/2 top-1/2 z-30 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-105 active:scale-95 disabled:cursor-default sm:h-20 sm:w-20"
@@ -485,9 +570,37 @@ export function SpinAndWinPage() {
               </div>
             </div>
 
-            {/* Primary Spin CTA Below Wheel */}
+            {/* Primary CTA Below Wheel (Auth Gate or Spin Button) */}
             <div className="mt-7 w-full max-w-sm">
-              {!wonPrize ? (
+              {authLoading || checkingAccountSpin ? (
+                <div className="flex h-12 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-500">
+                  <SpinnerGap size={16} className="animate-spin text-[#1049EB]" />
+                  <span>Checking your account...</span>
+                </div>
+              ) : !authUser ? (
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={handleGoogleSignIn}
+                    className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-slate-950 px-6 text-sm font-bold text-white shadow-md transition-colors hover:bg-slate-800 disabled:opacity-60"
+                  >
+                    {signingIn ? (
+                      <SpinnerGap size={16} className="animate-spin" />
+                    ) : (
+                      <GoogleLogo size={18} weight="bold" className="text-[#FEB719]" />
+                    )}
+                    <span>{signingIn ? 'Signing in...' : 'Sign In with Google to Spin'}</span>
+                  </button>
+                  <Link
+                    to="/account"
+                    className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 transition-colors hover:border-slate-950 hover:text-slate-950"
+                  >
+                    <LockSimple size={14} weight="bold" />
+                    <span>Or Sign In / Create Account with Email</span>
+                  </Link>
+                </div>
+              ) : !wonPrize ? (
                 <motion.button
                   type="button"
                   whileHover={spinning ? undefined : { scale: 1.02 }}
@@ -609,7 +722,9 @@ export function SpinAndWinPage() {
                           What You Can Win Today
                         </h2>
                         <p className="text-xs text-slate-500">
-                          Zero sign-up required — spin immediately &amp; save at Checkout.
+                          {authUser
+                            ? `Signed in as ${authUser.email} — ready for your 1 complimentary spin.`
+                            : 'Sign in with your Shop Noma account to unlock your 1 complimentary spin.'}
                         </p>
                       </div>
                     </div>
@@ -641,7 +756,7 @@ export function SpinAndWinPage() {
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] text-slate-400">
                     <span className="inline-flex items-center gap-1">
-                      <Ticket size={13} /> 1 reward per visitor
+                      <Ticket size={13} /> 1 spin per verified account
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Gift size={13} /> Auto-applied at Checkout

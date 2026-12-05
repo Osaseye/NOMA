@@ -111,7 +111,13 @@ export const WHEEL_PROMO_CODES: PromoCode[] = NOMA_WHEEL_PRIZES.filter(
 
 export function pickWeightedWheelIndex(): number {
   const totalWeight = NOMA_WHEEL_PRIZES.reduce((sum, p) => sum + p.weight, 0)
-  let roll = Math.random() * totalWeight
+  let rand01 = Math.random()
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1)
+    crypto.getRandomValues(buf)
+    rand01 = buf[0] / (0xffffffff + 1)
+  }
+  let roll = rand01 * totalWeight
   for (let i = 0; i < NOMA_WHEEL_PRIZES.length; i += 1) {
     roll -= NOMA_WHEEL_PRIZES[i].weight
     if (roll <= 0) return i
