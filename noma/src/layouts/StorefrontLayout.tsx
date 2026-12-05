@@ -10,6 +10,7 @@ import {
   Phone,
 } from '@phosphor-icons/react'
 import { MiniCartDrawer } from '../components/commerce/MiniCartDrawer'
+import { SpinWheelWidget } from '../components/commerce/SpinWheelWidget'
 import { FloatingWhatsApp } from '../components/layout/FloatingWhatsApp'
 import { StoreFooter } from '../components/layout/StoreFooter'
 import { StoreHeader } from '../components/layout/StoreHeader'
@@ -290,6 +291,7 @@ export function StorefrontLayout() {
       </main>
 
       <StoreFooter />
+      <SpinWheelWidget />
       <FloatingWhatsApp />
     </div>
   )

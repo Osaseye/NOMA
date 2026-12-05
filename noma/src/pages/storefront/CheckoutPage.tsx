@@ -32,6 +32,7 @@ import { useBrandStoreStore } from '../../store/brandStoreStore'
 import { useProductStore } from '../../store/productStore'
 import { useUserStore } from '../../store/userStore'
 import type { OrderItem } from '../../types/commerce'
+import { WHEEL_PROMO_CODES } from '../../constants/wheelPrizes'
 import { trackBeginCheckout, trackPurchase } from '../../utils/analytics'
 import { formatNaira } from '../../utils/pricing'
 
@@ -249,15 +250,23 @@ export function CheckoutPage() {
   const rawShippingFee =
     deliveryMethod === 'express' ? deliveryEstimate.expressFee : deliveryEstimate.standardFee
 
+  const allAvailablePromos = useMemo(() => {
+    const adminPromos = settings.promoCodes || []
+    const adminCodes = new Set(adminPromos.map((p) => p.code.trim().toUpperCase()))
+    return [
+      ...adminPromos,
+      ...WHEEL_PROMO_CODES.filter((w) => !adminCodes.has(w.code.toUpperCase())),
+    ]
+  }, [settings.promoCodes])
+
   const activePromo = useMemo(() => {
     const clean = appliedPromoCode.trim().toUpperCase()
     if (!clean) return null
-    const list = settings.promoCodes || []
-    const found = list.find((p) => p.active && p.code.trim().toUpperCase() === clean)
+    const found = allAvailablePromos.find((p) => p.active && p.code.trim().toUpperCase() === clean)
     if (!found) return null
     if (subtotal < (found.minOrderAmount || 0)) return null
     return found
-  }, [appliedPromoCode, settings.promoCodes, subtotal])
+  }, [appliedPromoCode, allAvailablePromos, subtotal])
 
   const shippingFee = activePromo?.type === 'free-shipping' ? 0 : rawShippingFee
   const discountAmount = useMemo(() => {
@@ -279,8 +288,7 @@ export function CheckoutPage() {
       setAppliedPromoCode('')
       return
     }
-    const list = settings.promoCodes || []
-    const found = list.find((p) => p.active && p.code.trim().toUpperCase() === clean)
+    const found = allAvailablePromos.find((p) => p.active && p.code.trim().toUpperCase() === clean)
     if (!found) {
       toast.error(`Promo code "${clean}" is invalid or expired.`)
       return

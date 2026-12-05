@@ -1,4 +1,5 @@
 import { ScrollReveal } from '../../components/ui/MotionPrimitives'
+import { HeroPromoStrip } from '../../features/storefront/HeroPromoStrip'
 import { VendorPartnerBanner } from '../../features/storefront/VendorPartnerBanner'
 import { HomeHero } from '../../features/storefront/HomeHero'
 import { NewsletterCTA } from '../../features/storefront/NewsletterCTA'
@@ -10,7 +11,10 @@ import { TrustStrip } from '../../features/storefront/TrustStrip'
 export function HomePage() {
   return (
     <div className="space-y-12 pb-16 sm:space-y-16">
-      <HomeHero />
+      <div>
+        <HomeHero />
+        <HeroPromoStrip />
+      </div>
       <ScrollReveal y={16}>
         <TrustStrip />
       </ScrollReveal>
