@@ -129,6 +129,12 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/spin',
+        element: lazyView(() =>
+          import('../pages/storefront/SpinAndWinPage').then((m) => m.SpinAndWinPage),
+        ),
+      },
+      {
         path: '/sell',
         element: lazyView(() =>
           import('../pages/storefront/VendorOnboardingPage').then((m) => m.VendorOnboardingPage),

@@ -1,7 +1,7 @@
 import { Check, Copy, Sparkle } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { OPEN_SPIN_WHEEL_EVENT } from '../../constants/wheelPrizes'
 import { useAdminStore } from '../../store/adminStore'
 import { formatNaira } from '../../utils/pricing'
 
@@ -87,14 +87,13 @@ export function HeroPromoStrip() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SPIN_WHEEL_EVENT))}
+          <Link
+            to="/spin"
             className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#1049EB]/25 bg-white px-4 text-xs font-bold text-[#1049EB] transition-colors hover:border-[#1049EB] hover:bg-[#1049EB] hover:text-white sm:flex-initial"
           >
             <Sparkle size={14} weight="fill" className="text-[#FEB719]" />
             <span>Spin &amp; Win</span>
-          </button>
+          </Link>
         </div>
       </div>
     </div>
