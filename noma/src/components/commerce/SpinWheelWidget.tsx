@@ -15,11 +15,11 @@ function readWonCode(): string | null {
 
 /**
  * Calm bottom-left floating pill linking directly to the dedicated `/spin` sub-page.
- * Hides itself when the shopper is already on `/spin` or `/checkout`.
+ * Strictly visible on the Home page (`/`) only.
  */
 export function SpinWheelWidget() {
   const { pathname } = useLocation()
-  if (pathname === '/spin' || pathname === '/checkout') return null
+  if (pathname !== '/') return null
 
   const wonCode = readWonCode()
 
